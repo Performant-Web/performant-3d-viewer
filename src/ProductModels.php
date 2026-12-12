@@ -1,0 +1,169 @@
+<?php
+/**
+ * A product's 3D models, their posters and their places among the product's images.
+ *
+ * @package Performant\ThreeDViewer
+ */
+
+namespace Performant\ThreeDViewer;
+
+/**
+ * Reads, validates and saves the models attached to a product (one post meta, SPEC §7 Data),
+ * and merges them into the gallery order without moving the store's images (SPEC §5.2).
+ *
+ * Works on any post ID, so it needs no WooCommerce.
+ *
+ * @phpstan-type Model array{id: int, poster: int, after: int}
+ * @phpstan-type Slide array{type: string, id: int, poster?: int}
+ */
+final class ProductModels {
+
+	/**
+	 * Post meta holding the list, in display order.
+	 */
+	const META_KEY = '_perf3d_models';
+
+	/**
+	 * Default for the perf3d_max_models filter.
+	 */
+	const MAX_MODELS = 10;
+
+	/**
+	 * Whether the product has at least one stored entry. Reads only the meta, so it adds no query
+	 * when the post's meta is cached; attachments aren't checked (get() does that).
+	 *
+	 * @param int $product_id Product (post) ID.
+	 */
+	public static function has( int $product_id ): bool {
+		$stored = get_post_meta( $product_id, self::META_KEY, true );
+		return is_array( $stored ) && array() !== $stored;
+	}
+
+	/**
+	 * The product's models, leaving out entries whose attachment is gone or not a model format.
+	 * Never writes: a deleted attachment stays in the meta until the list is next saved.
+	 *
+	 * @param int $product_id Product (post) ID.
+	 * @return list<Model>
+	 */
+	public static function get( int $product_id ): array {
+		$stored = get_post_meta( $product_id, self::META_KEY, true );
+		return is_array( $stored ) ? self::validate( $stored ) : array();
+	}
+
+	/**
+	 * Sanitise and save the list; an empty result deletes the meta.
+	 *
+	 * @param int                 $product_id Product (post) ID.
+	 * @param array<mixed, mixed> $models     Entries with id, poster and after, in display order.
+	 * @return list<Model> What was saved.
+	 */
+	public static function set( int $product_id, array $models ): array {
+		/**
+		 * The most models one product can have.
+		 *
+		 * @param int $max        Default 10.
+		 * @param int $product_id Product (post) ID.
+		 */
+		$max   = (int) apply_filters( 'perf3d_max_models', self::MAX_MODELS, $product_id );
+		$clean = array_slice( self::validate( $models ), 0, max( 0, $max ) );
+
+		if ( array() === $clean ) {
+			delete_post_meta( $product_id, self::META_KEY );
+		} else {
+			update_post_meta( $product_id, self::META_KEY, $clean );
+		}
+		return $clean;
+	}
+
+	/**
+	 * The images and models in display order. Images keep their order; each model goes after
+	 * `after` images (past the end means last), and models at the same place keep their list order.
+	 *
+	 * @param array<int|string> $image_ids Main image, then gallery images.
+	 * @param array             $models    As returned by get().
+	 * @phpstan-param list<Model> $models
+	 * @return list<Slide>
+	 */
+	public static function slides( array $image_ids, array $models ): array {
+		$image_ids = array_values( $image_ids );
+		$count     = count( $image_ids );
+
+		$at = array_fill( 0, $count + 1, array() );
+		foreach ( $models as $model ) {
+			$at[ min( max( 0, (int) $model['after'] ), $count ) ][] = array(
+				'type'   => 'model',
+				'id'     => (int) $model['id'],
+				'poster' => (int) $model['poster'],
+			);
+		}
+
+		$slides = array();
+		foreach ( $at as $position => $placed ) {
+			array_push( $slides, ...$placed );
+			if ( $position < $count ) {
+				$slides[] = array(
+					'type' => 'image',
+					'id'   => (int) $image_ids[ $position ],
+				);
+			}
+		}
+		return $slides;
+	}
+
+	/**
+	 * Well-formed entries whose attachment is a model; a poster that isn't an image becomes 0.
+	 *
+	 * @param array<mixed, mixed> $entries Raw entries.
+	 * @return list<Model>
+	 */
+	private static function validate( array $entries ): array {
+		$models = array();
+		foreach ( $entries as $entry ) {
+			if ( ! is_array( $entry ) ) {
+				continue;
+			}
+			$id = self::to_int( $entry['id'] ?? 0 );
+			if ( ! self::is_model( $id ) ) {
+				continue;
+			}
+			$poster   = self::to_int( $entry['poster'] ?? 0 );
+			$models[] = array(
+				'id'     => $id,
+				'poster' => self::is_image( $poster ) ? $poster : 0,
+				'after'  => max( 0, self::to_int( $entry['after'] ?? 0 ) ),
+			);
+		}
+		return $models;
+	}
+
+	/**
+	 * Whether the ID is an attachment with one of our model MIME types.
+	 *
+	 * @param int $id Attachment ID.
+	 */
+	private static function is_model( int $id ): bool {
+		// Guard 0 and below: get_post( 0 ) falls back to the global post.
+		return $id > 0
+			&& 'attachment' === get_post_type( $id )
+			&& in_array( get_post_mime_type( $id ), Formats::MIME_TYPES, true );
+	}
+
+	/**
+	 * Whether the ID is an image attachment.
+	 *
+	 * @param int $id Attachment ID.
+	 */
+	private static function is_image( int $id ): bool {
+		return $id > 0 && wp_attachment_is_image( $id );
+	}
+
+	/**
+	 * An integer from an int or numeric string; anything else is 0.
+	 *
+	 * @param mixed $value Raw value.
+	 */
+	private static function to_int( $value ): int {
+		return is_int( $value ) || ( is_string( $value ) && is_numeric( $value ) ) ? (int) $value : 0;
+	}
+}
