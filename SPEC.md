@@ -46,6 +46,7 @@ The leader (3D Viewer by bPlugins, 9,000+ installs) is maintained and well rated
 
 ## 7. Design
 - Rendering: Google's `<model-viewer>` (bundles three.js), self-hosted, loaded only on product pages with a model, after first interaction.
+- Components so far: `Formats` (the 3D MIME types), `Viewer` (one model's markup: poster, "View in 3D" button, hidden "3D view unavailable"; enqueues `assets/js/loader.js` and `assets/css/viewer.css` only when it renders; `<model-viewer>` attributes pass through the `perf3d_viewer_attributes` filter), `Shortcode` (`[performant_3d_viewer id poster alt class]`). The library and its Draco and KTX2 decoders are vendored in `assets/vendor/model-viewer/`.
 - Gallery: hook WooCommerce's gallery markup (`woocommerce_single_product_image_thumbnail_html`, FlexSlider/PhotoSwipe) and add model slides. Theme and builder galleries that replace that markup get the block or shortcode, plus a documented compatibility list.
 - Data: model attachments plus their order stored in product meta. No custom tables.
 - Plain PHP plus vanilla JS, same as cm (factory standards). Namespace `Performant\ThreeDViewer`, prefix `perf3d_`.

@@ -45,11 +45,11 @@ export default defineConfig( {
 		video: 'on',
 	},
 	// Google Chrome stable with its sandbox on, as users run it (factory wp-stack README,
-	// factory#61). Never --no-sandbox.
+	// factory#61). Never --no-sandbox. Headless WebGL renders with SwiftShader, which needs the flag (#4).
 	projects: [
 		{
 			name: 'chrome',
-			use: { ...devices[ 'Desktop Chrome' ], channel: channel || undefined, launchOptions: { chromiumSandbox: true } },
+			use: { ...devices[ 'Desktop Chrome' ], channel: channel || undefined, launchOptions: { chromiumSandbox: true, args: [ '--enable-unsafe-swiftshader' ] } },
 		},
 	],
 } );

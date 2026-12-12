@@ -1,0 +1,107 @@
+import { gzipSync } from 'node:zlib';
+import { test, expect, type Page } from '@wordpress/e2e-test-utils-playwright';
+import { testsCli } from './utils/debug-log';
+
+// The viewer from the shortcode, end to end (#4): poster first, <model-viewer> from our own files on the first interaction.
+type Pages = Record< 'box' | 'draco' | 'missing' | 'plain', string >;
+let pages: Pages;
+
+const fixture = ( action: 'setup' | 'teardown' ) =>
+	testsCli( `wp eval-file wp-content/plugins/performant-3d-viewer/tests/e2e/fixtures/viewer.php ${ action }` );
+
+const path = ( url: string ) => {
+	const { pathname, search } = new URL( url );
+	return pathname + search;
+};
+
+/** Every http(s) URL the page requests from now on. */
+function recordRequests( page: Page ): string[] {
+	const urls: string[] = [];
+	page.on( 'request', ( request ) => {
+		if ( /^https?:/.test( request.url() ) ) {
+			urls.push( request.url() );
+		}
+	} );
+	return urls;
+}
+
+async function expectModelLoaded( page: Page ) {
+	const viewer = page.locator( '.perf3d-viewer model-viewer' );
+	await expect( viewer ).toHaveCount( 1 );
+	await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
+	return viewer;
+}
+
+test.describe( 'Viewer', () => {
+	// As a shopper sees it: logged out, so no admin bar (and its Gravatar request) on the page.
+	test.use( { storageState: { cookies: [], origins: [] } } );
+
+	test.beforeAll( () => {
+		const out = fixture( 'setup' );
+		pages = JSON.parse( out.slice( out.indexOf( '{' ) ) );
+	} );
+
+	test.afterAll( () => {
+		fixture( 'teardown' );
+	} );
+
+	test( 'before any interaction: the loader, the stylesheet and the poster only', async ( { page } ) => {
+		const urls = recordRequests( page );
+		const loader = page.waitForResponse( ( response ) => response.url().includes( '/assets/js/loader.js' ) );
+		await page.goto( path( pages.box ) );
+		await page.waitForLoadState( 'networkidle' );
+
+		expect( urls.some( ( url ) => url.includes( '/performant-3d-viewer/assets/js/loader.js' ) ) ).toBe( true );
+		expect( urls.some( ( url ) => url.includes( '/performant-3d-viewer/assets/css/viewer.css' ) ) ).toBe( true );
+		expect( urls.some( ( url ) => url.includes( 'perf3d-e2e-poster' ) ) ).toBe( true );
+		expect( urls.filter( ( url ) => url.includes( 'model-viewer.min.js' ) || /\.glb(\?|$)/.test( url ) ) ).toEqual( [] );
+
+		const body = await ( await loader ).body();
+		expect( gzipSync( body ).length ).toBeLessThanOrEqual( 10 * 1024 );
+	} );
+
+	for ( const name of [ 'box', 'draco' ] as const ) {
+		test( `"View in 3D" loads ${ name } from this site only`, async ( { page, baseURL } ) => {
+			const urls = recordRequests( page );
+			await page.goto( path( pages[ name ] ) );
+			await page.getByRole( 'button', { name: 'View in 3D' } ).click();
+			await expectModelLoaded( page );
+
+			expect( urls.some( ( url ) => url.includes( 'model-viewer.min.js' ) ) ).toBe( true );
+			if ( name === 'draco' ) {
+				expect( urls.some( ( url ) => url.includes( '/decoders/draco/' ) ) ).toBe( true );
+			}
+			const origin = new URL( baseURL! ).origin;
+			expect( urls.filter( ( url ) => new URL( url ).origin !== origin ) ).toEqual( [] );
+		} );
+	}
+
+	test( 'Tab reaches the button and Enter starts the viewer', async ( { page } ) => {
+		await page.goto( path( pages.box ) );
+		const button = page.getByRole( 'button', { name: 'View in 3D' } );
+		for ( let i = 0; i < 60 && ! ( await button.evaluate( ( el ) => el === document.activeElement ) ); i++ ) {
+			await page.keyboard.press( 'Tab' );
+		}
+		await expect( button ).toBeFocused();
+		await page.keyboard.press( 'Enter' );
+		const viewer = await expectModelLoaded( page );
+		await expect( viewer ).toBeFocused();
+	} );
+
+	test( 'a model that 404s keeps the poster and says "3D view unavailable"', async ( { page } ) => {
+		const errors: string[] = [];
+		page.on( 'pageerror', ( error ) => errors.push( error.message ) );
+		await page.goto( path( pages.missing ) );
+		await page.getByRole( 'button', { name: 'View in 3D' } ).click();
+
+		await expect( page.getByText( '3D view unavailable' ) ).toBeVisible( { timeout: 30_000 } );
+		await expect( page.locator( '.perf3d-viewer__poster' ) ).toBeVisible();
+		await expect( page.getByRole( 'button', { name: 'View in 3D' } ) ).toBeHidden();
+		expect( errors ).toEqual( [] );
+	} );
+
+	test( 'a page without the shortcode has nothing of ours', async ( { page } ) => {
+		const response = await page.goto( path( pages.plain ) );
+		expect( await response!.text() ).not.toContain( '/performant-3d-viewer/' );
+	} );
+} );

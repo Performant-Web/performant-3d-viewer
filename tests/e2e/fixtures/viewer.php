@@ -1,0 +1,66 @@
+<?php
+/**
+ * Test-only content for tests/e2e/viewer.spec.ts, run with `wp eval-file … setup|teardown`.
+ *
+ * Setup copies the fixture models and a poster into uploads, makes their attachments directly (the
+ * upload MIME rules are #2's, not this test's), and pages with the shortcode. It prints their IDs and URLs as JSON.
+ *
+ * @package Performant\ThreeDViewer
+ */
+
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals -- runs in wp eval-file's scope, test-only.
+
+require_once ABSPATH . 'wp-admin/includes/image.php';
+
+$perf3d_marker = 'perf3d_e2e_viewer';
+
+foreach ( get_posts( array( 'post_type' => array( 'page', 'attachment' ), 'post_status' => 'any', 'meta_key' => $perf3d_marker, 'numberposts' => -1 ) ) as $perf3d_old ) {
+	'attachment' === $perf3d_old->post_type ? wp_delete_attachment( $perf3d_old->ID, true ) : wp_delete_post( $perf3d_old->ID, true );
+}
+
+if ( 'setup' !== ( $args[0] ?? '' ) ) {
+	return;
+}
+
+$perf3d_attach = static function ( string $source, string $name, string $mime, bool $copy = true ) use ( $perf3d_marker ): int {
+	$uploads = wp_upload_dir();
+	$file    = $uploads['path'] . '/' . $name;
+	if ( $copy ) {
+		copy( $source, $file );
+	}
+	$id = wp_insert_attachment(
+		array(
+			'post_title'     => pathinfo( $name, PATHINFO_FILENAME ),
+			'post_mime_type' => $mime,
+			'post_status'    => 'inherit',
+			'guid'           => $uploads['url'] . '/' . $name,
+		),
+		$file
+	);
+	if ( str_starts_with( $mime, 'image/' ) ) {
+		wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $file ) );
+	}
+	update_post_meta( $id, $perf3d_marker, 1 );
+	return $id;
+};
+
+$perf3d_page = static function ( string $title, string $content ) use ( $perf3d_marker ): int {
+	$id = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => $title, 'post_content' => $content ) );
+	update_post_meta( $id, $perf3d_marker, 1 );
+	return $id;
+};
+
+$perf3d_models = dirname( __DIR__, 2 ) . '/fixtures/models';
+$perf3d_box    = $perf3d_attach( $perf3d_models . '/Box.glb', 'perf3d-e2e-box.glb', 'model/gltf-binary' );
+$perf3d_draco  = $perf3d_attach( $perf3d_models . '/Box-draco.glb', 'perf3d-e2e-box-draco.glb', 'model/gltf-binary' );
+$perf3d_gone   = $perf3d_attach( '', 'perf3d-e2e-missing.glb', 'model/gltf-binary', false );
+$perf3d_poster = $perf3d_attach( ABSPATH . 'wp-admin/images/w-logo-blue.png', 'perf3d-e2e-poster.png', 'image/png' );
+
+$perf3d_ids = array(
+	'box'     => $perf3d_page( 'perf3d e2e box', sprintf( '[performant_3d_viewer id="%d" poster="%d"]', $perf3d_box, $perf3d_poster ) ),
+	'draco'   => $perf3d_page( 'perf3d e2e draco', sprintf( '[performant_3d_viewer id="%d"]', $perf3d_draco ) ),
+	'missing' => $perf3d_page( 'perf3d e2e missing', sprintf( '[performant_3d_viewer id="%d" poster="%d"]', $perf3d_gone, $perf3d_poster ) ),
+	'plain'   => $perf3d_page( 'perf3d e2e plain', 'No model here.' ),
+);
+
+echo wp_json_encode( array_map( 'get_permalink', $perf3d_ids ) );

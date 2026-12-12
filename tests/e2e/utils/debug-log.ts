@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 // PERF3D_WP_ROOT to the WordPress folder).
 const PLUGIN_PATH = 'plugins/performant-3d-viewer/';
 
-function testsCli( script: string ): string {
+export function testsCli( script: string ): string {
 	const options = { encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'ignore' ] } as const;
 	const root = process.env.PERF3D_WP_ROOT;
 	if ( root ) {

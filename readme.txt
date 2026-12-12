@@ -13,7 +13,22 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Performant 3D Viewer for WooCommerce is in development and not yet released.
 
+= Shortcode =
+
+`[performant_3d_viewer id="123" poster="456" alt="Oak chair"]` shows the GLB or glTF file with attachment ID 123. Visitors see the poster image (attachment 456) and a "View in 3D" button. The 3D viewer only loads when they press it, so the page stays fast. If the viewer can't start, the poster stays and "3D view unavailable" is shown.
+
+Developers can change the viewer's attributes with the `perf3d_viewer_attributes` filter.
+
+= Third-party libraries =
+
+Everything is served from your own site. Nothing is loaded from a CDN or any outside service.
+
+* model-viewer 4.4.0 by Google, Apache-2.0, https://github.com/google/model-viewer (includes three.js, MIT, https://github.com/mrdoob/three.js).
+* Draco glTF decoder by Google, Apache-2.0, https://github.com/google/draco, from three.js 0.183.2.
+* Basis Universal transcoder by Binomial, Apache-2.0, https://github.com/BinomialLLC/basis_universal, from three.js 0.183.2.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
+* New: the `[performant_3d_viewer]` shortcode, with a poster and a "View in 3D" button. The viewer loads only when a visitor presses the button.

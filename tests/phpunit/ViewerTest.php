@@ -1,0 +1,130 @@
+<?php
+/**
+ * Viewer::render() and the shortcode (#4).
+ *
+ * @package Performant\ThreeDViewer
+ */
+
+namespace Performant\ThreeDViewer\Tests;
+
+use Performant\ThreeDViewer\Viewer;
+use WP_UnitTestCase;
+
+/**
+ * Covers src/Viewer.php and src/Shortcode.php.
+ */
+class ViewerTest extends WP_UnitTestCase {
+
+	public function tear_down() {
+		wp_dequeue_script( Viewer::SCRIPT );
+		wp_dequeue_style( Viewer::STYLE );
+		parent::tear_down();
+	}
+
+	private function model( string $mime = 'model/gltf-binary', string $file = 'chair.glb' ): int {
+		return self::factory()->attachment->create_object(
+			array(
+				'file'           => $file,
+				'post_title'     => 'Oak chair',
+				'post_mime_type' => $mime,
+			)
+		);
+	}
+
+	public function test_without_a_poster_prints_the_button_the_hidden_error_and_a_placeholder() {
+		$html = Viewer::render( $this->model(), array( 'class' => 'extra "bad' ) );
+
+		$this->assertStringContainsString( '<div class="perf3d-viewer extra bad"', $html );
+		$this->assertStringContainsString( 'data-perf3d-src="' . esc_url( wp_get_upload_dir()['baseurl'] . '/chair.glb' ) . '"', $html );
+		$this->assertStringContainsString( '<button type="button" class="perf3d-viewer__start">View in 3D</button>', $html );
+		$this->assertStringContainsString( '<p class="perf3d-viewer__error" hidden>3D view unavailable</p>', $html );
+		$this->assertStringContainsString( 'perf3d-viewer__placeholder', $html );
+		$this->assertStringNotContainsString( '<img', $html );
+		$this->assertStringNotContainsString( '<model-viewer', $html );
+	}
+
+	public function test_the_attributes_default_to_neutral_and_the_title_as_alt_and_pass_through_the_filter() {
+		$model = $this->model();
+		add_filter(
+			'perf3d_viewer_attributes',
+			static function ( $attributes, $id ) use ( $model ) {
+				$attributes['exposure'] = $id === $model ? '1.2' : 'wrong';
+				return $attributes;
+			},
+			10,
+			2
+		);
+
+		$html = Viewer::render( $model );
+		preg_match( '/data-perf3d-attributes="([^"]*)"/', $html, $match );
+		$attributes = json_decode( html_entity_decode( $match[1] ), true );
+
+		$this->assertSame(
+			array(
+				'camera-controls'   => true,
+				'touch-action'      => 'pan-y',
+				'alt'               => 'Oak chair',
+				'tone-mapping'      => 'neutral',
+				'environment-image' => 'neutral',
+				'exposure'          => '1.2',
+			),
+			$attributes
+		);
+	}
+
+	public function test_with_a_poster_prints_a_lazy_image_with_the_alt() {
+		$poster = self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/canola.jpg' );
+
+		$html = Viewer::render(
+			$this->model(),
+			array(
+				'poster' => $poster,
+				'alt'    => 'A chair',
+			)
+		);
+
+		$this->assertMatchesRegularExpression( '/<img[^>]*class="perf3d-viewer__poster"/', $html );
+		$this->assertMatchesRegularExpression( '/<img[^>]*loading="lazy"/', $html );
+		$this->assertMatchesRegularExpression( '/<img[^>]*alt="A chair"/', $html );
+		$this->assertStringNotContainsString( 'perf3d-viewer__placeholder', $html );
+	}
+
+	public function test_returns_nothing_for_an_image_an_stl_or_a_post() {
+		$image = self::factory()->attachment->create_object(
+			array(
+				'file'           => 'a.jpg',
+				'post_mime_type' => 'image/jpeg',
+			)
+		);
+
+		$this->assertSame( '', Viewer::render( $image ) );
+		$this->assertSame( '', Viewer::render( $this->model( 'model/stl', 'part.stl' ) ) );
+		$this->assertSame( '', Viewer::render( self::factory()->post->create() ) );
+		$this->assertSame( '', Viewer::render( 0 ) );
+		$this->assertFalse( wp_script_is( Viewer::SCRIPT, 'enqueued' ) );
+	}
+
+	public function test_enqueues_the_loader_and_stylesheet_only_when_called() {
+		$this->assertFalse( wp_script_is( Viewer::SCRIPT, 'enqueued' ) );
+		$this->assertFalse( wp_style_is( Viewer::STYLE, 'enqueued' ) );
+
+		Viewer::render( $this->model( 'model/gltf+json', 'chair.gltf' ) );
+
+		$this->assertTrue( wp_script_is( Viewer::SCRIPT, 'enqueued' ) );
+		$this->assertTrue( wp_style_is( Viewer::STYLE, 'enqueued' ) );
+		$script = wp_scripts()->registered[ Viewer::SCRIPT ];
+		$this->assertStringEndsWith( '/assets/js/loader.js', $script->src );
+		$this->assertSame( 'defer', $script->extra['strategy'] ?? '' );
+		$this->assertSame( 1, $script->extra['group'] ?? 0 );
+	}
+
+	public function test_the_shortcode_prints_the_viewer() {
+		$model = $this->model();
+
+		$html = do_shortcode( sprintf( '[performant_3d_viewer id="%d" alt="Chair"]', $model ) );
+
+		$this->assertStringContainsString( 'class="perf3d-viewer"', $html );
+		$this->assertStringContainsString( '&quot;alt&quot;:&quot;Chair&quot;', $html );
+		$this->assertSame( '', do_shortcode( '[performant_3d_viewer]' ) );
+	}
+}
