@@ -34,3 +34,4 @@ Everything is served from your own site. Nothing is loaded from a CDN or any out
 * New: the `[performant_3d_viewer]` shortcode, with a poster and a "View in 3D" button. The viewer loads only when a visitor presses the button.
 * New: a "3D models" box on the product edit screen. Add GLB and glTF models from the media library, give each a poster image and a place among the product's images, and remove them.
 * New: models show in the WooCommerce product gallery, mixed with the product's images at the places you chose, each with its own thumbnail. The 3D viewer loads only when a shopper opens it. The lightbox shows the model's poster for now.
+* New: users who can edit products can upload GLB, glTF and STL files to the media library; each file is checked by its content.
