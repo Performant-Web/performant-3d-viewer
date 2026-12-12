@@ -1,0 +1,15 @@
+{
+	"_note": "The repo's About box, kept in code (factory#317): the description is the plugin's one-liner, identical in README.md, readme.txt and the website's plugin page (website#111). Applied to the repo settings by hand until the repo-meta workflow exists.",
+	"description": "3D model viewer for WordPress and WooCommerce: show GLB/glTF models with textures in product galleries, lightboxes and pages, fast on mobile.",
+	"homepage": "https://performantweb.com/plugins/3d-viewer",
+	"topics": [
+		"wordpress",
+		"wordpress-plugin",
+		"woocommerce",
+		"3d-viewer",
+		"gltf",
+		"glb",
+		"model-viewer",
+		"product-gallery"
+	]
+}

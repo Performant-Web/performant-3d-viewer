@@ -1,0 +1,77 @@
+# SPEC: Performant 3D Viewer (for WooCommerce)
+
+| Field | Value |
+| --- | --- |
+| Slug | `performant-3d-viewer` |
+| Status | approved (Mike, 12-12, factory#319) |
+| Last updated | 2026-12-12 |
+| Minimum versions | WordPress 6.8, PHP 8.0 (as cm; factory `research/PRODUCTION_PROFILE.md`) |
+| Research | factory `research/performant-3d-viewer.md`; data in Performant-Web/plugin-scout |
+| Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
+
+## 1. One-liner
+3D models in the WooCommerce product gallery, beside your photos, with textures that look the way they do in your CAD tool.
+
+## 2. Who has the problem
+Stores selling physical products who already have 3D files (makers, building products, furniture, parts). The first real user is Mike's neighbour: WooCommerce on Oxygen, exporting GLB with textures, on the 3D Viewer plugin today.
+
+## 3. The pains we fix (from support threads; the low-star reviews are few)
+- **P1 Gallery:** models can't sit *in* the product gallery with the photos. Free tiers put the model next to the gallery or replace it; mixing them is a paid feature.
+- **P2 Full screen and toggle:** no good full-screen view, and no switching between images and the model in one viewer.
+- **P3 Textures and colour:** "no colour", "white model", "texture not showing", degraded quality.
+- **P4 Mobile and Safari:** full screen broken on iOS, crashes on zoom, Safari bugs.
+- **P5 Themes and builders:** breaks with Elementor, Avada, Salient, Flatsome and Oxygen templates.
+- **P6 Updates break working sites:** models disappear after a plugin update.
+
+## 4. Competitors and our angle
+The leader (3D Viewer by bPlugins, 9,000+ installs) is maintained and well rated, so this isn't a broken incumbent. **Our angle:** the gallery integration everyone charges for is **free**, with colour that's right and iPhone full screen that works. Small market (about 13k installs across the category). We build it because a real user needs it today, the free tier is small enough to ship fast, and the Pro gate is proven (every competitor sells it).
+
+## 5. Must never
+1. Load any viewer JavaScript or CSS on a page without a model.
+2. Replace, hide or reorder the store's gallery images.
+3. Ship an update that changes how existing models render without a visual-regression check in CI (P6).
+4. Fetch from a CDN or any outside service: everything is self-hosted.
+5. Break the page when the viewer fails. Show the poster image and a plain "3D view unavailable" message instead.
+
+## 6. Scope
+**Free (v0.1, the MVP for the neighbour):**
+- **F1 Attach:** on the product edit screen, add GLB (and glTF) models from the media library and place them in the gallery order. Upload MIME types allowed safely.
+- **F2 Gallery:** model slides inside the WooCommerce gallery, mixed with images, each with a thumbnail and a poster. The viewer loads on first interaction (lazy).
+- **F3 Full screen and toggle:** a full-screen view with orbit, zoom and reset; the Fullscreen API where it exists, and a full-viewport overlay on iPhone Safari. Images and models switch in one viewer.
+- **F4 Faithful rendering:** PBR materials and textures from GLB, correct sRGB colour, tone mapping and environment lighting, so it looks like the CAD tool (P3).
+- **F5 Anywhere:** a block (`performant/3d-viewer`) and a shortcode `[performant_3d_viewer]` for builders that don't render the WooCommerce gallery (Oxygen).
+- **F6 STL:** a default material, in v0.1 (decision 2; moves to v0.2 only if it slips).
+
+**Pro (later, candidates):** a model per variation; hotspots and annotations; STEP/IGES/OBJ/FBX/3MF converted to GLB on upload; poster renders for shop listings and social; downloadable source files gated behind purchase; analytics on model views.
+
+## 7. Design
+- Rendering: Google's `<model-viewer>` (bundles three.js), self-hosted, loaded only on product pages with a model, after first interaction.
+- Gallery: hook WooCommerce's gallery markup (`woocommerce_single_product_image_thumbnail_html`, FlexSlider/PhotoSwipe) and add model slides. Theme and builder galleries that replace that markup get the block or shortcode, plus a documented compatibility list.
+- Data: model attachments plus their order stored in product meta. No custom tables.
+- Plain PHP plus vanilla JS, same as cm (factory standards). Namespace `Performant\ThreeDViewer`, prefix `perf3d_`.
+
+## 8. Performance budget
+- Pages without a model: **0 bytes** of our JS or CSS, and +0 queries.
+- Product page with a model, before interaction: only the poster image plus a small loader script (under about 10 KB gzip). The viewer bundle loads on first tap.
+- A typical 5–10 MB GLB on a mid-range phone: interactive within about 3 s on 4G; no crash on pinch zoom (P4).
+
+## 9. Compatibility and tests
+- WordPress oldest-supported, most-common and newest (as cm); WooCommerce current and one back; HPOS on.
+- Themes in e2e: Storefront, Twenty Twenty-Five (block theme), Astra; builders in a manual checklist at first: Oxygen (the neighbour), Elementor.
+- Playwright: Chromium plus **WebKit** (iPhone Safari behaviour), at mobile and desktop sizes.
+- **Visual regression:** fixed GLB test models (including a textured one) rendered to images and compared on every PR (Must never 3).
+
+## 10. Privacy, security, install
+- No outside connections, no tracking.
+- Uploads: allow only GLB/glTF (and STL) MIME types, and only for users who can edit products.
+- Uninstall removes our meta and options only, never the uploaded files (they're the store's media).
+
+## 11. Decisions (Mike, 12-12; factory#319)
+
+Approved with every recommendation accepted. Mike's framing: get it running as the simple end-to-end test of the factory; iterate on the neighbour's feedback in later versions.
+
+1. **Name and slug:** "Performant 3D Viewer for WooCommerce", `performant-3d-viewer`.
+2. **STL in v0.1:** yes (F6); moves to v0.2 only if it slips.
+3. **Licence:** the plugin is GPLv2 or later; `<model-viewer>` (Apache-2.0) is bundled. Confirm wordpress.org accepts the bundled library before submission (a check, not a blocker for building).
+4. **Pro repo:** later, when v0.1 ships. This repo is the free plugin only.
+5. **The neighbour's site:** a lifetime licence and a case study with his OK. v0.1 tests with public sample models; his GLB files become fixtures later, with permission.
