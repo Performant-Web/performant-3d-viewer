@@ -10,6 +10,11 @@
 
 	var library = null;
 
+	// The library and its decoders sit next to this file, so their URLs come from this script's own src, never
+	// from the page: post content can carry data- attributes, and these URLs run as code.
+	var base = document.currentScript ? document.currentScript.src.replace( /assets\/js\/loader\.js(\?.*)?$/, '' ) : '';
+	var vendor = base + 'assets/vendor/model-viewer/';
+
 	function hasWebGL() {
 		try {
 			var canvas = document.createElement( 'canvas' );
@@ -20,19 +25,18 @@
 	}
 
 	// Resolves once <model-viewer> is defined. The decoder locations are read when the library starts.
-	function loadLibrary( container ) {
+	function loadLibrary() {
 		if ( library ) {
 			return library;
 		}
-		var decoders = container.getAttribute( 'data-perf3d-decoders' );
 		window.ModelViewerElement = window.ModelViewerElement || {};
-		window.ModelViewerElement.dracoDecoderLocation = decoders + 'draco/';
-		window.ModelViewerElement.ktx2TranscoderLocation = decoders + 'basis/';
+		window.ModelViewerElement.dracoDecoderLocation = vendor + 'decoders/draco/';
+		window.ModelViewerElement.ktx2TranscoderLocation = vendor + 'decoders/basis/';
 
 		library = new Promise( function ( resolve, reject ) {
 			var script = document.createElement( 'script' );
 			script.type = 'module';
-			script.src = container.getAttribute( 'data-perf3d-library' );
+			script.src = vendor + 'model-viewer.min.js';
 			script.onload = resolve;
 			script.onerror = reject;
 			document.head.appendChild( script );
@@ -65,7 +69,17 @@
 		container.querySelector( '.perf3d-viewer__error' ).hidden = false;
 	}
 
-	function createViewer( container ) {
+	// The model's URL, if it is an http(s) one.
+	function modelUrl( container ) {
+		try {
+			var url = new URL( container.getAttribute( 'data-perf3d-src' ) || '', window.location.href );
+			return /^https?:$/.test( url.protocol ) ? url : null;
+		} catch ( e ) {
+			return null;
+		}
+	}
+
+	function createViewer( container, url ) {
 		var viewer = document.createElement( 'model-viewer' );
 		var attrs = attributes( container );
 		Object.keys( attrs ).forEach( function ( name ) {
@@ -83,7 +97,7 @@
 			container.classList.remove( 'is-loading' );
 			focusViewer( viewer );
 		} );
-		viewer.setAttribute( 'src', container.getAttribute( 'data-perf3d-src' ) );
+		viewer.src = url.href;
 		container.appendChild( viewer );
 		container.classList.add( 'is-active' );
 		focusViewer( viewer );
@@ -104,14 +118,15 @@
 		if ( container.classList.contains( 'is-loading' ) || container.classList.contains( 'is-active' ) ) {
 			return;
 		}
-		if ( ! hasWebGL() ) {
+		var url = modelUrl( container );
+		if ( ! url || ! base || ! hasWebGL() ) {
 			fail( container );
 			return;
 		}
 		container.classList.add( 'is-loading' );
-		loadLibrary( container ).then(
+		loadLibrary().then(
 			function () {
-				createViewer( container );
+				createViewer( container, url );
 			},
 			function () {
 				fail( container );
