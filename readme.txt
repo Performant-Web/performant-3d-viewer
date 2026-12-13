@@ -19,6 +19,10 @@ Performant 3D Viewer for WooCommerce is in development and not yet released.
 
 Developers can change the viewer's attributes with the `perf3d_viewer_attributes` filter.
 
+= Block =
+
+The "3D Viewer" block does the same in the block editor and in block themes: choose a GLB or glTF model from the media library, and optionally a poster image and alt text in the block's settings. The editor shows the poster as a preview; the 3D view is on the published page.
+
 = Third-party libraries =
 
 Everything is served from your own site. Nothing is loaded from a CDN or any outside service.
@@ -34,3 +38,4 @@ Everything is served from your own site. Nothing is loaded from a CDN or any out
 * New: the `[performant_3d_viewer]` shortcode, with a poster and a "View in 3D" button. The viewer loads only when a visitor presses the button.
 * New: a "3D models" box on the product edit screen. Add GLB and glTF models from the media library, give each a poster image and a place among the product's images, and remove them.
 * New: models show in the WooCommerce product gallery, mixed with the product's images at the places you chose, each with its own thumbnail. The 3D viewer loads only when a shopper opens it. The lightbox shows the model's poster for now.
+* New: the "3D Viewer" block, the same viewer as the shortcode, for pages and block themes.

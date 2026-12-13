@@ -5,6 +5,7 @@
 	<file>performant-3d-viewer.php</file>
 	<file>uninstall.php</file>
 	<file>src</file>
+	<file>blocks</file>
 	<file>tests/phpunit</file>
 
 	<arg name="extensions" value="php"/>
