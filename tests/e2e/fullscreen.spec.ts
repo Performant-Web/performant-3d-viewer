@@ -45,6 +45,14 @@ async function drag( page: Page ) {
 const isActive = ( page: Page, locator: ReturnType< Page[ 'locator' ] > ) =>
 	locator.evaluate( ( el ) => el === document.activeElement || el.contains( document.activeElement ) );
 
+/** Press Tab until the locator has focus, as a keyboard user would. */
+async function tabTo( page: Page, locator: ReturnType< Page[ 'locator' ] > ) {
+	for ( let i = 0; i < 40 && ! ( await isActive( page, locator ) ); i++ ) {
+		await page.keyboard.press( 'Tab' );
+	}
+	await expect( locator ).toBeFocused();
+}
+
 test.describe( 'Full screen', () => {
 	test.use( { storageState: { cookies: [], origins: [] } } );
 
@@ -173,29 +181,26 @@ test.describe( 'Full screen', () => {
 		for ( let i = 0; i < 60 && ! ( await isActive( page, start ) ); i++ ) {
 			await page.keyboard.press( 'Tab' );
 		}
+		await expect( start ).toBeFocused();
 		await page.keyboard.press( 'Enter' );
 		const viewer = page.locator( '.perf3d-viewer model-viewer' );
 		await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
 
 		await expect( fullScreen( page ) ).toBeVisible();
-		for ( let i = 0; i < 10 && ! ( await isActive( page, fullScreen( page ) ) ); i++ ) {
-			await page.keyboard.press( 'Tab' );
-		}
-		await expect( fullScreen( page ) ).toBeFocused();
+		await tabTo( page, fullScreen( page ) );
 		await page.keyboard.press( 'Enter' );
 		await expect.poll( () => page.evaluate( () => !! document.fullscreenElement ) ).toBe( true );
+		await expect( exitFullScreen( page ) ).toBeVisible();
+		await expect.poll( () => isActive( page, viewer ) ).toBe( true );
 
-		// Turn the model with the arrow keys, then reset it from the keyboard.
+		// Turn the model with the arrow keys (the camera eases, so keep pressing until it has moved), then reset.
 		const home = await orbit( page );
-		await viewer.focus();
-		for ( let i = 0; i < 5; i++ ) {
+		await expect.poll( async () => {
 			await page.keyboard.press( 'ArrowLeft' );
-		}
-		await expect.poll( async () => Math.abs( ( await orbit( page ) ).theta - home.theta ) ).toBeGreaterThan( 0.05 );
+			return Math.abs( ( await orbit( page ) ).theta - home.theta );
+		}, { timeout: 15_000 } ).toBeGreaterThan( 0.05 );
 		const reset = page.getByRole( 'button', { name: 'Reset view' } );
-		for ( let i = 0; i < 10 && ! ( await isActive( page, reset ) ); i++ ) {
-			await page.keyboard.press( 'Tab' );
-		}
+		await tabTo( page, reset );
 		await page.keyboard.press( 'Enter' );
 		await expect.poll( async () => Math.abs( ( await orbit( page ) ).theta - home.theta ) ).toBeLessThan( 0.01 );
 
