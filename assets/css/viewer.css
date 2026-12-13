@@ -69,3 +69,8 @@
 .perf3d-viewer__error[hidden] {
 	display: none;
 }
+
+/* In the WooCommerce gallery: the zoom's hover image would cover the button and the model. */
+.perf3d-slide .zoomImg {
+	display: none !important;
+}
