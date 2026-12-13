@@ -1,0 +1,55 @@
+<?php
+/**
+ * Test-only content for tests/e2e/visual.spec.ts, run with `wp eval-file … setup|teardown`.
+ *
+ * Setup copies each fixture model into uploads, makes its attachment directly, and a page per model whose
+ * shortcode prints Viewer::render() with the viewer's real defaults (no poster). It prints the pages' URLs as JSON.
+ *
+ * @package Performant\ThreeDViewer
+ */
+
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals -- runs in wp eval-file's scope, test-only.
+
+$perf3d_marker = 'perf3d_e2e_visual';
+
+foreach ( get_posts( array( 'post_type' => array( 'page', 'attachment' ), 'post_status' => 'any', 'meta_key' => $perf3d_marker, 'numberposts' => -1 ) ) as $perf3d_old ) {
+	'attachment' === $perf3d_old->post_type ? wp_delete_attachment( $perf3d_old->ID, true ) : wp_delete_post( $perf3d_old->ID, true );
+}
+
+if ( 'setup' !== ( $args[0] ?? '' ) ) {
+	return;
+}
+
+$perf3d_models = dirname( __DIR__, 2 ) . '/fixtures/models';
+$perf3d_urls   = array();
+
+foreach ( array( 'Box', 'Box-draco', 'BoxTextured', 'MetalRoughSpheresNoTextures' ) as $perf3d_name ) {
+	$perf3d_uploads = wp_upload_dir();
+	$perf3d_file    = $perf3d_uploads['path'] . '/perf3d-e2e-visual-' . $perf3d_name . '.glb';
+	copy( $perf3d_models . '/' . $perf3d_name . '.glb', $perf3d_file );
+
+	$perf3d_model = wp_insert_attachment(
+		array(
+			'post_title'     => $perf3d_name,
+			'post_mime_type' => 'model/gltf-binary',
+			'post_status'    => 'inherit',
+			'guid'           => $perf3d_uploads['url'] . '/' . basename( $perf3d_file ),
+		),
+		$perf3d_file
+	);
+	update_post_meta( $perf3d_model, $perf3d_marker, 1 );
+
+	$perf3d_page = wp_insert_post(
+		array(
+			'post_type'    => 'page',
+			'post_status'  => 'publish',
+			'post_title'   => 'perf3d e2e visual ' . $perf3d_name,
+			'post_content' => sprintf( '[performant_3d_viewer id="%d"]', $perf3d_model ),
+		)
+	);
+	update_post_meta( $perf3d_page, $perf3d_marker, 1 );
+
+	$perf3d_urls[ $perf3d_name ] = get_permalink( $perf3d_page );
+}
+
+echo wp_json_encode( $perf3d_urls );
