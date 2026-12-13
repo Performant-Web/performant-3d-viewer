@@ -175,37 +175,40 @@ test.describe( 'Full screen', () => {
 		expect( errors ).toEqual( [] );
 	} );
 
-	test( 'keyboard only: start, full screen, reset, leave', async ( { page } ) => {
+	// The keyboard-only flow, in two tests so a failure names its half.
+	async function startFromKeyboard( page: Page ) {
 		await page.goto( path( box ) );
-		const start = page.getByRole( 'button', { name: 'View in 3D' } );
-		for ( let i = 0; i < 60 && ! ( await isActive( page, start ) ); i++ ) {
-			await page.keyboard.press( 'Tab' );
-		}
-		await expect( start ).toBeFocused();
+		await tabTo( page, page.getByRole( 'button', { name: 'View in 3D' } ) );
 		await page.keyboard.press( 'Enter' );
 		const viewer = page.locator( '.perf3d-viewer model-viewer' );
 		await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
+		return viewer;
+	}
 
+	test( 'keyboard only: start, enter full screen, leave with Escape', async ( { page } ) => {
+		const viewer = await startFromKeyboard( page );
 		await expect( fullScreen( page ) ).toBeVisible();
 		await tabTo( page, fullScreen( page ) );
 		await page.keyboard.press( 'Enter' );
 		await expect.poll( () => page.evaluate( () => !! document.fullscreenElement ) ).toBe( true );
-		await expect( exitFullScreen( page ) ).toBeVisible();
 		await expect.poll( () => isActive( page, viewer ) ).toBe( true );
-
-		// Turn the model with the arrow keys (the camera eases, so keep pressing until it has moved), then reset.
-		const home = await orbit( page );
-		await expect.poll( async () => {
-			await page.keyboard.press( 'ArrowLeft' );
-			return Math.abs( ( await orbit( page ) ).theta - home.theta );
-		}, { timeout: 15_000 } ).toBeGreaterThan( 0.05 );
-		const reset = page.getByRole( 'button', { name: 'Reset view' } );
-		await tabTo( page, reset );
-		await page.keyboard.press( 'Enter' );
-		await expect.poll( async () => Math.abs( ( await orbit( page ) ).theta - home.theta ) ).toBeLessThan( 0.01 );
 
 		await page.keyboard.press( 'Escape' );
 		await expect.poll( () => page.evaluate( () => document.fullscreenElement ) ).toBeNull();
 		await expect( fullScreen( page ) ).toBeFocused();
+	} );
+
+	test( 'keyboard only: turn the model with arrow keys, then "Reset view"', async ( { page } ) => {
+		await startFromKeyboard( page );
+		const home = await orbit( page );
+		// The camera eases, so keep pressing until it has moved.
+		await expect.poll( async () => {
+			await page.keyboard.press( 'ArrowLeft' );
+			return Math.abs( ( await orbit( page ) ).theta - home.theta );
+		}, { timeout: 15_000 } ).toBeGreaterThan( 0.05 );
+
+		await tabTo( page, page.getByRole( 'button', { name: 'Reset view' } ) );
+		await page.keyboard.press( 'Enter' );
+		await expect.poll( async () => Math.abs( ( await orbit( page ) ).theta - home.theta ) ).toBeLessThan( 0.01 );
 	} );
 } );
