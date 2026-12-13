@@ -1,0 +1,71 @@
+/* Performant 3D Viewer: the poster, the "View in 3D" button and the viewer in the same box. */
+.perf3d-viewer {
+	position: relative;
+	aspect-ratio: 1 / 1;
+	width: 100%;
+	max-width: 100%;
+	overflow: hidden;
+	background: #f2f2f2;
+}
+
+.perf3d-viewer__poster,
+.perf3d-viewer__placeholder,
+.perf3d-viewer__model {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.perf3d-viewer__poster {
+	object-fit: contain;
+}
+
+.perf3d-viewer__model {
+	position: absolute;
+	inset: 0;
+	--poster-color: transparent;
+}
+
+.perf3d-viewer__start {
+	position: absolute;
+	left: 50%;
+	bottom: 1rem;
+	transform: translateX(-50%);
+	padding: 0.6em 1.2em;
+	border: 1px solid #1e1e1e;
+	border-radius: 2em;
+	background: #fff;
+	color: #1e1e1e;
+	font: inherit;
+	cursor: pointer;
+}
+
+.perf3d-viewer__start:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+.perf3d-viewer.is-loading .perf3d-viewer__start {
+	cursor: progress;
+	opacity: 0.7;
+}
+
+.perf3d-viewer.is-active .perf3d-viewer__start {
+	display: none;
+}
+
+.perf3d-viewer__error {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	margin: 0;
+	padding: 0.5em 1em;
+	background: rgba(255, 255, 255, 0.9);
+	color: #1e1e1e;
+	text-align: center;
+}
+
+.perf3d-viewer__error[hidden] {
+	display: none;
+}
