@@ -7,6 +7,7 @@
 - What it will do: [SPEC.md](SPEC.md)
 - What's next: [ROADMAP.md](ROADMAP.md)
 - Working in this repo (people and agents): [AGENTS.md](AGENTS.md)
+- Testing before a release: the [builders checklist](tests/manual/builders.md) (Oxygen and Elementor, run by a person)
 - Plugin page: [performantweb.com/plugins/3d-viewer](https://performantweb.com/plugins/3d-viewer)
 
 Free and GPL. Part of the [Performant](https://performantweb.com) plugin collection.
