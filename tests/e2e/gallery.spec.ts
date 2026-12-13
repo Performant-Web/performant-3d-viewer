@@ -25,13 +25,12 @@ const imageSources = ( page: Page ) =>
 	page.locator( '.woocommerce-product-gallery__wrapper > .woocommerce-product-gallery__image:not(.perf3d-slide) > a > img' )
 		.evaluateAll( ( images ) => images.map( ( image ) => image.getAttribute( 'src' ) ) );
 
+// From the list of installed themes, not `wp theme is-installed`. That command answers only with
+// its exit status. On the stack site it once answered "installed" for a Storefront that wasn't
+// there, and the activation that followed failed with "The 'storefront' theme could not be found"
+// (#32). An answer that has to name the theme can't be a false yes.
 function isInstalled( theme: string ): boolean {
-	try {
-		testsCli( `wp theme is-installed ${ theme }` );
-		return true;
-	} catch {
-		return false;
-	}
+	return wp( 'theme list --field=name' ).split( /\s+/ ).includes( theme );
 }
 
 test.describe( 'Gallery', () => {
@@ -58,7 +57,9 @@ test.describe( 'Gallery', () => {
 	for ( const theme of THEMES ) {
 		test.describe( theme, () => {
 			test.beforeAll( () => {
-				test.skip( ! isInstalled( theme ), `${ theme } isn't installed on the site under test` );
+				// Neither test site installs Storefront: the dev image doesn't, and the stack
+				// site's companions are plugins only (#32).
+				test.skip( ! isInstalled( theme ), `${ theme } isn't installed on the site under test: neither the dev image nor the CI stack installs it (#32)` );
 				wp( `theme activate ${ theme }` );
 			} );
 
