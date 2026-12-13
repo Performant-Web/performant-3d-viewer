@@ -59,14 +59,7 @@ final class ProductModels {
 	 * @return list<Model> What was saved.
 	 */
 	public static function set( int $product_id, array $models ): array {
-		/**
-		 * The most models one product can have.
-		 *
-		 * @param int $max        Default 10.
-		 * @param int $product_id Product (post) ID.
-		 */
-		$max   = (int) apply_filters( 'perf3d_max_models', self::MAX_MODELS, $product_id );
-		$clean = array_slice( self::validate( $models ), 0, max( 0, $max ) );
+		$clean = array_slice( self::validate( $models ), 0, self::max( $product_id ) );
 
 		if ( array() === $clean ) {
 			delete_post_meta( $product_id, self::META_KEY );
@@ -74,6 +67,21 @@ final class ProductModels {
 			update_post_meta( $product_id, self::META_KEY, $clean );
 		}
 		return $clean;
+	}
+
+	/**
+	 * The most models the product can have.
+	 *
+	 * @param int $product_id Product (post) ID.
+	 */
+	public static function max( int $product_id ): int {
+		/**
+		 * The most models one product can have.
+		 *
+		 * @param int $max        Default 10.
+		 * @param int $product_id Product (post) ID.
+		 */
+		return max( 0, (int) apply_filters( 'perf3d_max_models', self::MAX_MODELS, $product_id ) );
 	}
 
 	/**

@@ -1,0 +1,63 @@
+/* The "3D models" box on the product edit screen (src/Admin/ProductPanel.php). */
+.perf3d-panel__list {
+	margin: 0;
+}
+
+.perf3d-model {
+	display: grid;
+	grid-template-columns: 48px 1fr;
+	gap: 4px 8px;
+	align-items: center;
+	padding: 8px 0;
+	margin: 0;
+	border-bottom: 1px solid #dcdcde;
+}
+
+.perf3d-model__thumb {
+	grid-row: span 3;
+	align-self: start;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 48px;
+	height: 48px;
+	background: #f0f0f1;
+}
+
+.perf3d-model__thumb img {
+	width: 48px;
+	height: 48px;
+	object-fit: cover;
+}
+
+.perf3d-model__thumb .dashicons {
+	color: #8c8f94;
+}
+
+.perf3d-model__name {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.perf3d-model__position {
+	display: flex;
+	gap: 4px;
+	align-items: center;
+}
+
+.perf3d-model__position select {
+	flex: 1;
+	min-width: 0;
+}
+
+.perf3d-model__actions {
+	grid-column: 2;
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+
+.perf3d-panel__add[disabled] {
+	white-space: normal;
+	height: auto;
+}
