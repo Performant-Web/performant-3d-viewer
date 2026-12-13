@@ -6,12 +6,23 @@ import { execFileSync } from 'node:child_process';
 const PLUGIN_PATH = 'plugins/performant-3d-viewer/';
 
 export function testsCli( script: string ): string {
-	const options = { encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'ignore' ] } as const;
+	// stderr is captured, not shown: on success it is wp-env's progress noise; on failure it is
+	// the reason, so it goes into the error (#32).
+	const options = { encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'pipe' ] } as const;
 	const root = process.env.PERF3D_WP_ROOT;
-	if ( root ) {
-		return execFileSync( 'sh', [ '-c', script ], { ...options, cwd: root } );
+	try {
+		if ( root ) {
+			return execFileSync( 'sh', [ '-c', script ], { ...options, cwd: root } );
+		}
+		return execFileSync( 'npx', [ 'wp-env', 'run', 'tests-cli', 'sh', '-c', script ], options );
+	} catch ( error ) {
+		const { status, stdout, stderr } = error as { status?: number | null; stdout?: string; stderr?: string };
+		throw new Error(
+			`Tests-site command failed (exit ${ status ?? 'unknown' }): ${ script }\n` +
+				`stderr:\n${ stderr?.trim() || '(empty)' }\nstdout:\n${ stdout?.trim() || '(empty)' }`,
+			{ cause: error }
+		);
 	}
-	return execFileSync( 'npx', [ 'wp-env', 'run', 'tests-cli', 'sh', '-c', script ], options );
 }
 
 export function clearDebugLog(): void {
