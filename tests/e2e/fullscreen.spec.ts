@@ -32,6 +32,18 @@ const orbit = ( page: Page ) =>
 		return { theta, phi, radius };
 	} );
 
+/** The camera once it has stopped moving: model-viewer eases it into place after "load". */
+async function settledOrbit( page: Page ) {
+	let last = await orbit( page );
+	await expect.poll( async () => {
+		const now = await orbit( page );
+		const moved = Math.max( Math.abs( now.theta - last.theta ), Math.abs( now.phi - last.phi ), Math.abs( now.radius - last.radius ) );
+		last = now;
+		return moved;
+	}, { intervals: [ 250 ] } ).toBeLessThan( 1e-4 );
+	return last;
+}
+
 async function drag( page: Page ) {
 	const box = ( await page.locator( '.perf3d-viewer model-viewer' ).boundingBox() )!;
 	const x = box.x + box.width / 2;
@@ -144,7 +156,7 @@ test.describe( 'Full screen', () => {
 	test( '"Reset view" puts the camera back where it was at load', async ( { page } ) => {
 		await page.goto( path( box ) );
 		await startViewer( page );
-		const home = await orbit( page );
+		const home = await settledOrbit( page );
 
 		for ( let round = 0; round < 2; round++ ) {
 			await drag( page );
@@ -166,7 +178,7 @@ test.describe( 'Full screen', () => {
 
 		await page.goto( path( box ) );
 		await startViewer( page );
-		const home = await orbit( page );
+		const home = await settledOrbit( page );
 		await drag( page );
 		await expect.poll( async () => Math.abs( ( await orbit( page ) ).theta - home.theta ) ).toBeGreaterThan( 0.05 );
 
@@ -200,7 +212,7 @@ test.describe( 'Full screen', () => {
 
 	test( 'keyboard only: turn the model with arrow keys, then "Reset view"', async ( { page } ) => {
 		await startFromKeyboard( page );
-		const home = await orbit( page );
+		const home = await settledOrbit( page );
 		// The camera eases, so keep pressing until it has moved.
 		await expect.poll( async () => {
 			await page.keyboard.press( 'ArrowLeft' );

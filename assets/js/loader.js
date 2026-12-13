@@ -152,19 +152,18 @@
 		return bar;
 	}
 
-	// The camera as the model loaded: orbit, target and field of view (model-viewer 4.4 API).
+	// The camera as the page asked for it: the camera-orbit, camera-target and field-of-view expressions
+	// (model-viewer 4.4), such as "0deg 75deg 105%". A drag moves the camera, not these, so they still say
+	// how the model first appeared. Reading the live camera at "load" would catch it before its first jump.
 	function camera( viewer ) {
-		try {
-			return {
-				orbit: viewer.getCameraOrbit().toString(),
-				target: viewer.getCameraTarget().toString(),
-				fov: viewer.getFieldOfView() + 'deg',
-			};
-		} catch ( e ) {
-			return null;
-		}
+		return {
+			orbit: viewer.cameraOrbit,
+			target: viewer.cameraTarget,
+			fov: viewer.fieldOfView,
+		};
 	}
 
+	// model-viewer applies these on every set, even to the value they already have (hasChanged is always true).
 	function resetCamera( viewer, home ) {
 		if ( ! home ) {
 			return;
@@ -172,10 +171,6 @@
 		viewer.cameraOrbit = home.orbit;
 		viewer.cameraTarget = home.target;
 		viewer.fieldOfView = home.fov;
-		// The same value twice isn't a change to the element, so ask it to apply them anyway.
-		[ 'cameraOrbit', 'cameraTarget', 'fieldOfView' ].forEach( function ( name ) {
-			viewer.requestUpdate( name );
-		} );
 		viewer.jumpCameraToGoal();
 	}
 
