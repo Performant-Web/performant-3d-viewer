@@ -32,3 +32,4 @@ Everything is served from your own site. Nothing is loaded from a CDN or any out
 = 0.1.0 =
 * In development.
 * New: the `[performant_3d_viewer]` shortcode, with a poster and a "View in 3D" button. The viewer loads only when a visitor presses the button.
+* New: a "3D models" box on the product edit screen. Add GLB and glTF models from the media library, give each a poster image and a place among the product's images, and remove them.

@@ -30,6 +30,10 @@ final class Plugin {
 
 		add_action( 'init', array( Shortcode::class, 'register' ) );
 
+		if ( is_admin() ) {
+			Admin\ProductPanel::register();
+		}
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
