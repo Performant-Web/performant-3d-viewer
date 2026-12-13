@@ -9,11 +9,13 @@
 	'use strict';
 
 	var library = null;
+	var fullscreenAdded = false;
 
 	// The library and its decoders sit next to this file, so their URLs come from this script's own src, never
 	// from the page: post content can carry data- attributes, and these URLs run as code.
 	var base = document.currentScript ? document.currentScript.src.replace( /assets\/js\/loader\.js(\?.*)?$/, '' ) : '';
 	var vendor = base + 'assets/vendor/model-viewer/';
+	var version = document.currentScript ? ( document.currentScript.src.match( /\?.*$/ ) || [ '' ] )[ 0 ] : '';
 
 	function hasWebGL() {
 		try {
@@ -33,6 +35,7 @@
 		window.ModelViewerElement.dracoDecoderLocation = vendor + 'decoders/draco/';
 		window.ModelViewerElement.ktx2TranscoderLocation = vendor + 'decoders/basis/';
 
+		addFullscreen();
 		library = new Promise( function ( resolve, reject ) {
 			var script = document.createElement( 'script' );
 			script.type = 'module';
@@ -47,6 +50,22 @@
 			library = null; // Let a later click try again.
 		} );
 		return library;
+	}
+
+	// The full-screen code, once per page, with the library. If it fails to load, the "Full screen" button
+	// simply never shows: it is hidden until fullscreen.js says it is ready (SPEC §5.5).
+	function addFullscreen() {
+		if ( fullscreenAdded ) {
+			return;
+		}
+		fullscreenAdded = true;
+		var script = document.createElement( 'script' );
+		script.src = base + 'assets/js/fullscreen.js' + version;
+		script.onerror = function () {
+			fullscreenAdded = false;
+			script.remove();
+		};
+		document.head.appendChild( script );
 	}
 
 	function attributes( container ) {
@@ -99,12 +118,65 @@
 		} );
 		viewer.addEventListener( 'load', function () {
 			container.classList.remove( 'is-loading' );
+			home = camera( viewer );
 			focusViewer( viewer );
 		} );
+		var home = null;
 		viewer.src = url.href;
 		container.appendChild( viewer );
+		container.appendChild( controls( container, function () {
+			resetCamera( viewer, home );
+		} ) );
 		container.classList.add( 'is-active' );
 		focusViewer( viewer );
+	}
+
+	// "Full screen" (fullscreen.js makes it work and shows it) and "Reset view", after the model in tab order.
+	function controls( container, onReset ) {
+		var bar = container.querySelector( '.perf3d-viewer__controls' );
+		if ( bar ) {
+			bar.remove();
+		}
+		bar = document.createElement( 'div' );
+		bar.className = 'perf3d-viewer__controls';
+		[ [ 'fullscreen', null ], [ 'reset', onReset ] ].forEach( function ( item ) {
+			var button = document.createElement( 'button' );
+			button.type = 'button';
+			button.className = 'perf3d-viewer__' + item[ 0 ];
+			button.textContent = container.getAttribute( 'data-perf3d-' + item[ 0 ] ) || '';
+			if ( item[ 1 ] ) {
+				button.addEventListener( 'click', item[ 1 ] );
+			}
+			bar.appendChild( button );
+		} );
+		return bar;
+	}
+
+	// The camera as the model loaded: orbit, target and field of view (model-viewer 4.4 API).
+	function camera( viewer ) {
+		try {
+			return {
+				orbit: viewer.getCameraOrbit().toString(),
+				target: viewer.getCameraTarget().toString(),
+				fov: viewer.getFieldOfView() + 'deg',
+			};
+		} catch ( e ) {
+			return null;
+		}
+	}
+
+	function resetCamera( viewer, home ) {
+		if ( ! home ) {
+			return;
+		}
+		viewer.cameraOrbit = home.orbit;
+		viewer.cameraTarget = home.target;
+		viewer.fieldOfView = home.fov;
+		// The same value twice isn't a change to the element, so ask it to apply them anyway.
+		[ 'cameraOrbit', 'cameraTarget', 'fieldOfView' ].forEach( function ( name ) {
+			viewer.requestUpdate( name );
+		} );
+		viewer.jumpCameraToGoal();
 	}
 
 	// The button is gone, so keep focus on the viewer. tabindex -1 makes the element itself focusable without

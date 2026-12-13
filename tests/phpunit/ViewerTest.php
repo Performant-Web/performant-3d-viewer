@@ -118,6 +118,20 @@ class ViewerTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $script->extra['group'] ?? 0 );
 	}
 
+	public function test_carries_the_full_screen_and_reset_labels_translated_through_the_text_domain() {
+		$translate = static function ( $translation, $text, $domain ) {
+			return 'performant-3d-viewer' === $domain ? 'xx ' . $text : $translation;
+		};
+		add_filter( 'gettext', $translate, 10, 3 );
+
+		$html = Viewer::render( $this->model() );
+		remove_filter( 'gettext', $translate, 10 );
+
+		$this->assertStringContainsString( 'data-perf3d-fullscreen="xx Full screen"', $html );
+		$this->assertStringContainsString( 'data-perf3d-exit="xx Exit full screen"', $html );
+		$this->assertStringContainsString( 'data-perf3d-reset="xx Reset view"', $html );
+	}
+
 	public function test_the_shortcode_prints_the_viewer() {
 		$model = $this->model();
 
