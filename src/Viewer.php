@@ -24,7 +24,8 @@ final class Viewer {
 	 * The markup for one model, and the loader and stylesheet enqueued for this request.
 	 *
 	 * @param int                  $model_id Attachment ID of a GLB or glTF file.
-	 * @param array<string, mixed> $args     poster (image attachment ID), alt (default: the model's title), class.
+	 * @param array<string, mixed> $args     poster (image attachment ID), alt (default: the model's title), class,
+	 *                                       poster_html (markup that replaces the poster; the caller escapes it).
 	 * @return string The markup, or '' when the attachment isn't a model the viewer shows.
 	 */
 	public static function render( int $model_id, array $args = array() ): string {
@@ -36,9 +37,10 @@ final class Viewer {
 		$args = wp_parse_args(
 			$args,
 			array(
-				'poster' => 0,
-				'alt'    => get_the_title( $model_id ),
-				'class'  => '',
+				'poster'      => 0,
+				'alt'         => get_the_title( $model_id ),
+				'class'       => '',
+				'poster_html' => '',
 			)
 		);
 		$alt  = (string) $args['alt'];
@@ -54,7 +56,7 @@ final class Viewer {
 			esc_attr( $classes ),
 			esc_url( $url ),
 			esc_attr( (string) wp_json_encode( self::attributes( $model_id, $alt ) ) ),
-			self::poster( (int) $args['poster'], $alt ),
+			'' !== $args['poster_html'] ? (string) $args['poster_html'] : self::poster( (int) $args['poster'], $alt ),
 			esc_html__( 'View in 3D', 'performant-3d-viewer' ),
 			esc_html__( '3D view unavailable', 'performant-3d-viewer' )
 		);
