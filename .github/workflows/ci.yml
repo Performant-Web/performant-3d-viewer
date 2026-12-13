@@ -120,6 +120,12 @@ jobs:
       # A draft PR tests only most-common; the other legs report their required names and
       # skip their steps (factory#212). Ready PRs, and marking a draft ready, run every leg.
       drafts-most-common-only: true
+      # The gallery, product-panel and viewer tests need WooCommerce. The dev image has it
+      # (.dev.env, WOOCOMMERCE=on); this site gets it here, or the two test sites disagree
+      # (factory#395). WooCommerce 10.7.1 is the newest that runs on WordPress 6.8.
+      companions: >-
+        {"oldest-supported": ["https://downloads.wordpress.org/plugin/woocommerce.10.7.1.zip"],
+         "*": ["https://downloads.wordpress.org/plugin/woocommerce.11.3.2.zip"]}
       # Every step runs even if an earlier one fails, so one run shows everything.
       # PHPUnit reinstalls the tests site, which deletes its accounts: make them again.
       test-command: |
