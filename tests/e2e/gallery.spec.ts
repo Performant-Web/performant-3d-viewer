@@ -48,7 +48,9 @@ test.describe( 'Gallery', () => {
 
 	test.afterAll( () => {
 		fixture( 'teardown' );
-		if ( previousTheme ) {
+		// After CI's PHPUnit step the tests site names a theme that isn't installed ("default"):
+		// there is nothing to go back to, and trying failed the last test of every run once.
+		if ( previousTheme && isInstalled( previousTheme ) ) {
 			wp( `theme activate ${ previousTheme }` );
 		}
 	} );

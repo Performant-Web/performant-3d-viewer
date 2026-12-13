@@ -31,7 +31,8 @@ async function openProduct( page: Page, admin: { visitAdminPage: ( p: string, q?
 }
 
 async function update( page: Page ) {
-	await expect( page.locator( '#message.updated' ) ).toContainText( 'Product updated.' );
+	// WooCommerce's own notices can share the id and class (10.7.1 shows two on a new store), so pick ours by its text.
+	await expect( page.locator( '#message.updated' ).filter( { hasText: 'Product updated.' } ) ).toBeVisible();
 	await page.reload();
 	await expect( box( page ) ).toBeVisible();
 }
