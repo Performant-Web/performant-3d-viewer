@@ -216,6 +216,11 @@ check_e2e() {
 # load makes no more queries with the plugin active than without it. Measured
 # with `wp profile stage` (all stages' queries), twice each way after a warm-up
 # load, taking the lower count. Our plugin is re-activated however it ends.
+# Inactive is measured first, so both states follow a plugin toggle: on a fresh
+# site, loads before the first toggle make one more bootstrap query (likely an
+# option the first deactivation creates, wp_force_deactivated_plugins), which
+# counted against whichever state came first (PR #86: active 74, inactive 73;
+# 45 bootstrap queries each way once toggled).
 #
 # wp profile with WooCommerce needs more than WP-CLI's default 128 MB, so the
 # profile runs get BUDGET_MEMORY_LIMIT (default 512M) through php -d: the
@@ -248,14 +253,15 @@ check_budget() {
 		}
 		lower() { a=$(queries) || exit 3; b=$(queries) || exit 3; [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
 		trap "w plugin activate performant-3d-viewer $net --quiet" EXIT
-		queries >/dev/null
-		on=$(lower) || exit 3
-		stages_on=$(cat /tmp/perf3d-budget-stages)
 		w plugin deactivate performant-3d-viewer $net --quiet
 		queries >/dev/null
 		off=$(lower) || exit 3
+		stages_off=$(cat /tmp/perf3d-budget-stages)
+		w plugin activate performant-3d-viewer $net --quiet
+		queries >/dev/null
+		on=$(lower) || exit 3
 		echo "front-end queries: active $on, inactive $off"
-		echo "stages: active ${stages_on% }; inactive $(cat /tmp/perf3d-budget-stages)"
+		echo "stages: active $(cat /tmp/perf3d-budget-stages); inactive ${stages_off% }"
 		[ "$on" -le "$off" ]'
 	line="$(grep -m1 '^front-end queries:' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
 	if [ "$STATUS" = 0 ]; then
