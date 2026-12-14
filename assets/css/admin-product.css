@@ -61,3 +61,18 @@
 	white-space: normal;
 	height: auto;
 }
+
+/* An STL with no GLB yet: the reason, and the button that converts it again. */
+.perf3d-model__stl {
+	grid-column: 2;
+}
+
+.perf3d-model__error {
+	display: block;
+	margin-bottom: 4px;
+	color: #d63638;
+}
+
+.perf3d-model__error[hidden] {
+	display: none;
+}
