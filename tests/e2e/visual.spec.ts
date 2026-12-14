@@ -94,7 +94,10 @@ test.describe( 'Visual regression', () => {
 	// As a shopper sees it: logged out, so no admin bar.
 	test.use( { storageState: { cookies: [], origins: [] } } );
 
-	test.beforeAll( () => {
+	// The baselines are 600 × 600 element shots from desktop Chrome: other projects (#39, #40)
+	// would only add baselines to keep, and Must never 3 is already guarded here.
+	test.beforeAll( ( {}, testInfo ) => {
+		test.skip( testInfo.project.name !== 'chrome', 'Visual baselines are desktop Chrome only (#39)' );
 		const out = fixture( 'setup' );
 		pages = JSON.parse( out.slice( out.indexOf( '{' ) ) );
 	} );

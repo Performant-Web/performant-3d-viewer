@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@wordpress/e2e-test-utils-playwright';
 import { testsCli } from './utils/debug-log';
 import { installedThemes } from './global-setup';
+import { press } from './utils/press';
 
 // Model slides in WooCommerce's own product gallery (#6), in each SPEC §9 theme. global-setup.ts
 // installs the pinned Storefront and Astra (#38); Twenty Twenty-Five ships with WordPress.
@@ -82,7 +83,7 @@ test.describe( 'Gallery', () => {
 				expect( without ).toHaveLength( 2 );
 				expect( await imageSources( page ) ).toEqual( without );
 
-				await thumbs( page ).nth( 1 ).click();
+				await press( thumbs( page ).nth( 1 ), testInfo );
 				await expect( slides( page ).nth( 1 ) ).toHaveClass( /flex-active-slide/ );
 				await page.waitForLoadState( 'networkidle' );
 				const shot = await page.locator( '.woocommerce-product-gallery' ).screenshot();
@@ -92,7 +93,7 @@ test.describe( 'Gallery', () => {
 				} );
 			} );
 
-			test( 'nothing heavy before an interaction; the thumbnail and "View in 3D" load the viewer', async ( { page } ) => {
+			test( 'nothing heavy before an interaction; the thumbnail and "View in 3D" load the viewer', async ( { page }, testInfo ) => {
 				const urls: string[] = [];
 				page.on( 'request', ( request ) => urls.push( request.url() ) );
 				const heavy = () => urls.filter( ( url ) => url.includes( 'model-viewer.min.js' ) || /\.glb(\?|$)/.test( url ) );
@@ -101,9 +102,9 @@ test.describe( 'Gallery', () => {
 				await page.waitForLoadState( 'networkidle' );
 				expect( heavy() ).toEqual( [] );
 
-				await thumbs( page ).nth( 1 ).click();
+				await press( thumbs( page ).nth( 1 ), testInfo );
 				await expect( slides( page ).nth( 1 ) ).toHaveClass( /flex-active-slide/ );
-				await slides( page ).nth( 1 ).getByRole( 'button', { name: 'View in 3D' } ).click();
+				await press( slides( page ).nth( 1 ).getByRole( 'button', { name: 'View in 3D' } ), testInfo );
 
 				const viewer = slides( page ).nth( 1 ).locator( 'model-viewer' );
 				await expect( viewer ).toHaveCount( 1 );
@@ -112,11 +113,11 @@ test.describe( 'Gallery', () => {
 				expect( heavy().some( ( url ) => url.includes( 'perf3d-gallery-box' ) ) ).toBe( true );
 			} );
 
-			test( 'the lightbox from the image after the model opens that image', async ( { page } ) => {
+			test( 'the lightbox from the image after the model opens that image', async ( { page }, testInfo ) => {
 				await page.goto( path( products.model ) );
-				await thumbs( page ).nth( 2 ).click();
+				await press( thumbs( page ).nth( 2 ), testInfo );
 				await expect( slides( page ).nth( 2 ) ).toHaveClass( /flex-active-slide/ );
-				await page.locator( '.woocommerce-product-gallery__trigger' ).click();
+				await press( page.locator( '.woocommerce-product-gallery__trigger' ), testInfo );
 
 				await expect( page.locator( '.pswp--open' ) ).toBeVisible();
 				await expect( page.locator( '.pswp__counter' ) ).toHaveText( '3 / 3' );
