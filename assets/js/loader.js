@@ -169,7 +169,7 @@
 		if ( ! home ) {
 			return;
 		}
-		viewer.cameraOrbit = home.orbit;
+		// MUTATION viewer.cameraOrbit = home.orbit;
 		viewer.cameraTarget = home.target;
 		viewer.fieldOfView = home.fov;
 		viewer.jumpCameraToGoal();
