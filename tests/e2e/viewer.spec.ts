@@ -4,7 +4,7 @@ import { testsCli } from './utils/debug-log';
 import { press } from './utils/press';
 
 // The viewer from the shortcode, end to end (#4): poster first, <model-viewer> from our own files on the first interaction.
-type Pages = Record< 'box' | 'draco' | 'missing' | 'plain', string >;
+type Pages = Record< 'box' | 'draco' | 'ktx2' | 'missing' | 'plain', string >;
 let pages: Pages;
 
 const fixture = ( action: 'setup' | 'teardown' ) =>
@@ -61,7 +61,7 @@ test.describe( 'Viewer', () => {
 		expect( gzipSync( body ).length ).toBeLessThanOrEqual( 10 * 1024 );
 	} );
 
-	for ( const name of [ 'box', 'draco' ] as const ) {
+	for ( const name of [ 'box', 'draco', 'ktx2' ] as const ) {
 		test( `"View in 3D" loads ${ name } from this site only`, async ( { page, baseURL }, testInfo ) => {
 			const urls = recordRequests( page );
 			await page.goto( path( pages[ name ] ) );
@@ -73,6 +73,9 @@ test.describe( 'Viewer', () => {
 			expect( urls.some( ( url ) => url.includes( 'model-viewer.min.js' ) ) ).toBe( true );
 			if ( name === 'draco' ) {
 				expect( urls.some( ( url ) => url.includes( '/decoders/draco/' ) ) ).toBe( true );
+			}
+			if ( name === 'ktx2' ) {
+				expect( urls.some( ( url ) => url.includes( '/performant-3d-viewer/assets/vendor/model-viewer/decoders/basis/' ) ) ).toBe( true );
 			}
 			const origin = new URL( baseURL! ).origin;
 			expect( urls.filter( ( url ) => new URL( url ).origin !== origin ) ).toEqual( [] );

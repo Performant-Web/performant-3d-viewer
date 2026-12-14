@@ -6,7 +6,7 @@ import { testsCli } from './utils/debug-log';
 // from a fixed camera, compared with the committed baselines in visual.spec.ts-snapshots/. A change to how a
 // model renders fails here. To accept one on purpose, regenerate the baselines in the dev image with
 // --update-snapshots and show the before and after images in the PR.
-const MODELS = [ 'Box', 'Box-draco', 'BoxTextured', 'MetalRoughSpheresNoTextures' ] as const;
+const MODELS = [ 'Box', 'Box-draco', 'BoxTextured', 'BoxTextured-ktx2', 'MetalRoughSpheresNoTextures' ] as const;
 type Name = ( typeof MODELS )[ number ];
 let pages: Record< Name, string >;
 

@@ -23,7 +23,7 @@ if ( 'setup' !== ( $args[0] ?? '' ) ) {
 $perf3d_models = dirname( __DIR__, 2 ) . '/fixtures/models';
 $perf3d_urls   = array();
 
-foreach ( array( 'Box', 'Box-draco', 'BoxTextured', 'MetalRoughSpheresNoTextures' ) as $perf3d_name ) {
+foreach ( array( 'Box', 'Box-draco', 'BoxTextured', 'BoxTextured-ktx2', 'MetalRoughSpheresNoTextures' ) as $perf3d_name ) {
 	$perf3d_uploads = wp_upload_dir();
 	$perf3d_file    = $perf3d_uploads['path'] . '/perf3d-e2e-visual-' . $perf3d_name . '.glb';
 	copy( $perf3d_models . '/' . $perf3d_name . '.glb', $perf3d_file );

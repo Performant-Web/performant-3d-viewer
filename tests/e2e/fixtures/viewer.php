@@ -53,12 +53,14 @@ $perf3d_page = static function ( string $title, string $content ) use ( $perf3d_
 $perf3d_models = dirname( __DIR__, 2 ) . '/fixtures/models';
 $perf3d_box    = $perf3d_attach( $perf3d_models . '/Box.glb', 'perf3d-e2e-box.glb', 'model/gltf-binary' );
 $perf3d_draco  = $perf3d_attach( $perf3d_models . '/Box-draco.glb', 'perf3d-e2e-box-draco.glb', 'model/gltf-binary' );
+$perf3d_ktx2   = $perf3d_attach( $perf3d_models . '/BoxTextured-ktx2.glb', 'perf3d-e2e-box-ktx2.glb', 'model/gltf-binary' );
 $perf3d_gone   = $perf3d_attach( '', 'perf3d-e2e-missing.glb', 'model/gltf-binary', false );
 $perf3d_poster = $perf3d_attach( ABSPATH . 'wp-admin/images/w-logo-blue.png', 'perf3d-e2e-poster.png', 'image/png' );
 
 $perf3d_ids = array(
 	'box'     => $perf3d_page( 'perf3d e2e box', sprintf( '[performant_3d_viewer id="%d" poster="%d"]', $perf3d_box, $perf3d_poster ) ),
 	'draco'   => $perf3d_page( 'perf3d e2e draco', sprintf( '[performant_3d_viewer id="%d"]', $perf3d_draco ) ),
+	'ktx2'    => $perf3d_page( 'perf3d e2e ktx2', sprintf( '[performant_3d_viewer id="%d"]', $perf3d_ktx2 ) ),
 	'missing' => $perf3d_page( 'perf3d e2e missing', sprintf( '[performant_3d_viewer id="%d" poster="%d"]', $perf3d_gone, $perf3d_poster ) ),
 	'plain'   => $perf3d_page( 'perf3d e2e plain', 'No model here.' ),
 );
