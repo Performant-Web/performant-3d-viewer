@@ -240,7 +240,7 @@ check_budget() {
 			local csv n
 			csv=$(runuser -u www-data -- php -d memory_limit='"$mem"' "$(command -v wp)" profile stage \
 				--fields=stage,query_count --format=csv --skip-plugins=query-monitor) || nothing "wp profile exited non-zero"
-			echo "$csv" | paste -sd" " - >&2 # each stage, for a failure to name
+			echo "$csv" | awk -F, "NR > 1 { printf \"%s %s \", \$1, \$2 }" >/tmp/perf3d-budget-stages
 			n=$(printf "%s\n" "$csv" | awk -F, "NR > 1 && \$2 ~ /^[0-9]+\$/ { s += \$2; rows++ } END { if (rows) print s }")
 			[ -n "$n" ] || nothing "wp profile printed no data row"
 			[ "$n" -gt 0 ] || nothing "wp profile counted 0 queries"
@@ -250,10 +250,12 @@ check_budget() {
 		trap "w plugin activate performant-3d-viewer $net --quiet" EXIT
 		queries >/dev/null
 		on=$(lower) || exit 3
+		stages_on=$(cat /tmp/perf3d-budget-stages)
 		w plugin deactivate performant-3d-viewer $net --quiet
 		queries >/dev/null
 		off=$(lower) || exit 3
 		echo "front-end queries: active $on, inactive $off"
+		echo "stages: active ${stages_on% }; inactive $(cat /tmp/perf3d-budget-stages)"
 		[ "$on" -le "$off" ]'
 	line="$(grep -m1 '^front-end queries:' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
 	if [ "$STATUS" = 0 ]; then
@@ -263,6 +265,8 @@ check_budget() {
 		report FAIL Budget "wp profile measured nothing: ${line:0:110}" "$SECS"
 	else
 		report FAIL Budget "SPEC §8, front-end +0 queries: ${line}" "$SECS"
+		# Which stage the extra queries are in: bootstrap, main_query or template.
+		SUMMARY+=("      $(grep -m1 '^stages: ' "$LOGS/budget.log" || true)")
 	fi
 }
 
