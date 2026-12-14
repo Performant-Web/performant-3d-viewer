@@ -43,7 +43,8 @@ test.describe( 'STL', () => {
 		test( 'the shortcode with an STL\'s ID loads the GLB made from it', async ( { page }, testInfo ) => {
 			expect( ids.glb ).toMatch( /perf3d-e2e-stl\.stl\.glb$/ );
 			await page.goto( urlPath( ids.page ) );
-			await expect( page.locator( '.perf3d-viewer' ) ).toHaveAttribute( 'data-perf3d-src', new RegExp( `${ ids.glb.replace( /[.]/g, '\\.' ) }$` ) );
+			const src = await page.locator( '.perf3d-viewer' ).getAttribute( 'data-perf3d-src' );
+			expect( src?.endsWith( `/${ ids.glb }` ) ).toBe( true );
 			await press( page.getByRole( 'button', { name: 'View in 3D' } ), testInfo );
 			const viewer = await expectLoaded( page );
 			await expect( viewer ).toHaveAttribute( 'src', /\.stl\.glb$/ );
@@ -84,6 +85,6 @@ test.describe( 'STL', () => {
 		await expect( slide ).toHaveClass( /flex-active-slide/ );
 		await slide.getByRole( 'button', { name: 'View in 3D' } ).click();
 		const viewer = await expectLoaded( page, slide );
-		await expect( viewer ).toHaveAttribute( 'src', new RegExp( `${ name }\\.stl\\.glb$` ) );
+		expect( ( await viewer.getAttribute( 'src' ) )?.endsWith( `${ name }.stl.glb` ) ).toBe( true );
 	} );
 } );
