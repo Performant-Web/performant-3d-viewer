@@ -1,12 +1,13 @@
 import { test, expect, type Page } from '@wordpress/e2e-test-utils-playwright';
 import { testsCli } from './utils/debug-log';
+import { installedThemes } from './global-setup';
 
-// Model slides in WooCommerce's own product gallery (#6), in each theme the issue covers. A theme that
-// isn't installed on the site under test is skipped, with the reason in the report.
+// Model slides in WooCommerce's own product gallery (#6), in each SPEC §9 theme. global-setup.ts
+// installs the pinned Storefront and Astra (#38); Twenty Twenty-Five ships with WordPress.
 type Products = Record< 'model' | 'plain' | 'noimages', string >;
 let products: Products;
 
-const THEMES = [ 'storefront', 'twentytwentyfive' ];
+const THEMES = [ 'storefront', 'twentytwentyfive', 'astra' ];
 const wp = ( args: string ) => testsCli( `wp ${ args }` ).trim();
 
 const fixture = ( action: 'setup' | 'teardown' ) =>
@@ -29,9 +30,7 @@ const imageSources = ( page: Page ) =>
 // its exit status. On the stack site it once answered "installed" for a Storefront that wasn't
 // there, and the activation that followed failed with "The 'storefront' theme could not be found"
 // (#32). An answer that has to name the theme can't be a false yes.
-function isInstalled( theme: string ): boolean {
-	return wp( 'theme list --field=name' ).split( /\s+/ ).includes( theme );
-}
+const isInstalled = ( theme: string ) => installedThemes().includes( theme );
 
 test.describe( 'Gallery', () => {
 	// As a shopper sees it: logged out.
@@ -57,9 +56,8 @@ test.describe( 'Gallery', () => {
 	for ( const theme of THEMES ) {
 		test.describe( theme, () => {
 			test.beforeAll( () => {
-				// Neither test site installs Storefront: the dev image doesn't, and the stack
-				// site's companions are plugins only (#32).
-				test.skip( ! isInstalled( theme ), `${ theme } isn't installed on the site under test: neither the dev image nor the CI stack installs it (#32)` );
+				// A guard only: global-setup.ts installs every theme here or fails the run (#38).
+				test.skip( ! isInstalled( theme ), `${ theme } isn't installed on the site under test, although global-setup.ts installs it (#38)` );
 				wp( `theme activate ${ theme }` );
 			} );
 

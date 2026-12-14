@@ -5,10 +5,16 @@ import { execFileSync } from 'node:child_process';
 // PERF3D_WP_ROOT to the WordPress folder).
 const PLUGIN_PATH = 'plugins/performant-3d-viewer/';
 
-export function testsCli( script: string ): string {
+// WP-CLI with 512M instead of the CLI's 128M. WooCommerce's CLI commands alone peak at ~124M
+// on the dev image, so a theme that adds a few MB (Astra) made every `wp` call a fatal error
+// (#38). This is the test harness's own WP-CLI, not what a shopper's page load gets.
+const WP_CLI_MEMORY = 'perf3d_wp_bin="$(command -v wp)"; wp() { php -d memory_limit=512M "$perf3d_wp_bin" "$@"; }; ';
+
+export function testsCli( command: string ): string {
 	// stderr is captured, not shown: on success it is wp-env's progress noise; on failure it is
 	// the reason, so it goes into the error (#32).
 	const options = { encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'pipe' ] } as const;
+	const script = WP_CLI_MEMORY + command;
 	const root = process.env.PERF3D_WP_ROOT;
 	try {
 		if ( root ) {
@@ -18,7 +24,7 @@ export function testsCli( script: string ): string {
 	} catch ( error ) {
 		const { status, stdout, stderr } = error as { status?: number | null; stdout?: string; stderr?: string };
 		throw new Error(
-			`Tests-site command failed (exit ${ status ?? 'unknown' }): ${ script }\n` +
+			`Tests-site command failed (exit ${ status ?? 'unknown' }): ${ command }\n` +
 				`stderr:\n${ stderr?.trim() || '(empty)' }\nstdout:\n${ stdout?.trim() || '(empty)' }`,
 			{ cause: error }
 		);
