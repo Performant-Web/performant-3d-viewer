@@ -5,6 +5,8 @@
  * Setup makes a GLB attachment directly (the upload MIME rules are #2's), a poster, two product images,
  * and three products: two images with the model after the first image ("model"), the same images and no
  * model ("plain"), and the model with no images ("noimages"). It prints their URLs as JSON.
+ * For tests/e2e/viewer-failure.spec.ts (#79), two more like "model" whose model fails: a GLB cut short
+ * after 1,024 bytes ("corrupt") and one whose file isn't there ("missing").
  *
  * @package Performant\ThreeDViewer
  */
@@ -42,10 +44,13 @@ $perf3d_square = static function ( int $red, int $green, int $blue ): string {
 	return $file;
 };
 
+// $source '' attaches a file that is already in place, or that isn't there at all.
 $perf3d_attach = static function ( string $source, string $name, string $mime ) use ( $perf3d_marker ): int {
 	$uploads = wp_upload_dir();
 	$file    = $uploads['path'] . '/' . $name;
-	copy( $source, $file );
+	if ( '' !== $source ) {
+		copy( $source, $file );
+	}
 	$id = wp_insert_attachment(
 		array(
 			'post_title'     => pathinfo( $name, PATHINFO_FILENAME ),
@@ -77,22 +82,31 @@ $perf3d_product = static function ( string $name, array $images, array $models )
 	return $id;
 };
 
-$perf3d_model  = $perf3d_attach( dirname( __DIR__, 2 ) . '/fixtures/models/Box.glb', 'perf3d-gallery-box.glb', 'model/gltf-binary' );
+$perf3d_box    = dirname( __DIR__, 2 ) . '/fixtures/models/Box.glb';
+$perf3d_model  = $perf3d_attach( $perf3d_box, 'perf3d-gallery-box.glb', 'model/gltf-binary' );
 $perf3d_poster = $perf3d_attach( ABSPATH . 'wp-admin/images/w-logo-blue.png', 'perf3d-gallery-poster.png', 'image/png' );
 $perf3d_first  = $perf3d_attach( $perf3d_square( 214, 96, 72 ), 'perf3d-gallery-first.png', 'image/png' );
 $perf3d_second = $perf3d_attach( $perf3d_square( 72, 140, 214 ), 'perf3d-gallery-second.png', 'image/png' );
-$perf3d_slides = array(
+$perf3d_slides = static fn ( int $model ): array => array(
 	array(
-		'id'     => $perf3d_model,
+		'id'     => $model,
 		'poster' => $perf3d_poster,
 		'after'  => 1,
 	),
 );
 
+// A valid header and a body cut short: the file downloads, then the library can't parse it (#79).
+file_put_contents( wp_upload_dir()['path'] . '/perf3d-gallery-corrupt.glb', (string) file_get_contents( $perf3d_box, false, null, 0, 1024 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- test fixture, a local file.
+$perf3d_corrupt = $perf3d_attach( '', 'perf3d-gallery-corrupt.glb', 'model/gltf-binary' );
+$perf3d_missing = $perf3d_attach( '', 'perf3d-gallery-missing.glb', 'model/gltf-binary' );
+$perf3d_images  = array( $perf3d_first, $perf3d_second );
+
 $perf3d_ids = array(
-	'model'    => $perf3d_product( 'perf3d e2e gallery model', array( $perf3d_first, $perf3d_second ), $perf3d_slides ),
-	'plain'    => $perf3d_product( 'perf3d e2e gallery plain', array( $perf3d_first, $perf3d_second ), array() ),
-	'noimages' => $perf3d_product( 'perf3d e2e gallery no images', array(), $perf3d_slides ),
+	'model'    => $perf3d_product( 'perf3d e2e gallery model', $perf3d_images, $perf3d_slides( $perf3d_model ) ),
+	'plain'    => $perf3d_product( 'perf3d e2e gallery plain', $perf3d_images, array() ),
+	'noimages' => $perf3d_product( 'perf3d e2e gallery no images', array(), $perf3d_slides( $perf3d_model ) ),
+	'corrupt'  => $perf3d_product( 'perf3d e2e gallery corrupt', $perf3d_images, $perf3d_slides( $perf3d_corrupt ) ),
+	'missing'  => $perf3d_product( 'perf3d e2e gallery missing', $perf3d_images, $perf3d_slides( $perf3d_missing ) ),
 );
 
 echo wp_json_encode( array_map( 'get_permalink', $perf3d_ids ) );
