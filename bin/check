@@ -216,8 +216,16 @@ check_e2e() {
 # load makes no more queries with the plugin active than without it. Measured
 # with `wp profile stage` (all stages' queries), twice each way after a warm-up
 # load, taking the lower count. Our plugin is re-activated however it ends.
+#
+# wp profile with WooCommerce needs more than WP-CLI's default 128 MB, so the
+# profile runs get BUDGET_MEMORY_LIMIT (default 512M) through php -d: the
+# image's WP-CLI is a phar, which ignores WP_CLI_PHP_ARGS. The site's own
+# WP_MEMORY_LIMIT is untouched. Query Monitor is skipped in both states: it's a
+# dev tool, not a store plugin. A profile that fails, prints no data row or
+# counts 0 queries fails the step: a real front-end load always makes queries.
 check_budget() {
-	local line
+	local line mem=${BUDGET_MEMORY_LIMIT:-512M} why
+	[[ "$mem" =~ ^[0-9]+[KMG]?$ ]] || die "BUDGET_MEMORY_LIMIT='$mem' isn't a PHP size like 512M"
 	# shellcheck disable=SC2016 # expands inside the stack
 	if ! in_stack 'runuser -u www-data -- wp help profile' >/dev/null 2>&1; then
 		skip Budget "wp profile isn't in this image yet"
@@ -227,19 +235,31 @@ check_budget() {
 	step budget budget.log 'set -e
 		w() { runuser -u www-data -- wp "$@"; }
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
-		queries() { w profile stage --fields=stage,query_count --format=csv | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
-		lower() { a=$(queries); b=$(queries); [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
+		nothing() { echo "measured nothing: $1" >&2; exit 3; }
+		queries() {
+			local csv n
+			csv=$(runuser -u www-data -- php -d memory_limit='"$mem"' "$(command -v wp)" profile stage \
+				--fields=stage,query_count --format=csv --skip-plugins=query-monitor) || nothing "wp profile exited non-zero"
+			n=$(printf "%s\n" "$csv" | awk -F, "NR > 1 && \$2 ~ /^[0-9]+\$/ { s += \$2; rows++ } END { if (rows) print s }")
+			[ -n "$n" ] || nothing "wp profile printed no data row"
+			[ "$n" -gt 0 ] || nothing "wp profile counted 0 queries"
+			echo "$n"
+		}
+		lower() { a=$(queries) || exit 3; b=$(queries) || exit 3; [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
 		trap "w plugin activate performant-3d-viewer $net --quiet" EXIT
 		queries >/dev/null
-		on=$(lower)
+		on=$(lower) || exit 3
 		w plugin deactivate performant-3d-viewer $net --quiet
 		queries >/dev/null
-		off=$(lower)
+		off=$(lower) || exit 3
 		echo "front-end queries: active $on, inactive $off"
 		[ "$on" -le "$off" ]'
 	line="$(grep -m1 '^front-end queries:' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
 	if [ "$STATUS" = 0 ]; then
 		report PASS Budget "+0 queries on a front-end load (${line#front-end queries: })" "$SECS"
+	elif why="$(grep -m1 '^measured nothing: ' "$LOGS/budget.log")"; then
+		line="$(grep -m1 -E 'Allowed memory size|Fatal error' "$LOGS/budget.log" || grep -m1 -iE 'error' "$LOGS/budget.log" || echo "${why#measured nothing: }")"
+		report FAIL Budget "wp profile measured nothing: ${line:0:110}" "$SECS"
 	else
 		report FAIL Budget "SPEC §8, front-end +0 queries: ${line}" "$SECS"
 	fi
