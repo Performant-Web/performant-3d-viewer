@@ -125,8 +125,21 @@ test.describe( 'Full screen', () => {
 			expect( rect ).toEqual( { x: 0, y: 0, width: 390, height: 844 } );
 			await page.screenshot( { path: test.info().outputPath( 'fullscreen-overlay.png' ) } );
 
+			// The page behind is locked, and a wheel turn moves nothing: count the
+			// scroll events, wait until the wheel event has arrived and two frames
+			// have been drawn (scroll events fire with a frame), then expect none.
+			await expect( page.locator( 'html' ) ).toHaveCSS( 'overflow', 'hidden' );
+			await page.evaluate( () => {
+				const w = window as unknown as { perf3dScrolls: number; perf3dWheels: number };
+				w.perf3dScrolls = 0;
+				w.perf3dWheels = 0;
+				window.addEventListener( 'scroll', () => w.perf3dScrolls++, true );
+				window.addEventListener( 'wheel', () => w.perf3dWheels++, { capture: true, passive: true } );
+			} );
 			await page.mouse.wheel( 0, 600 );
-			await page.waitForTimeout( 300 );
+			await expect.poll( () => page.evaluate( () => ( window as unknown as { perf3dWheels: number } ).perf3dWheels ) ).toBeGreaterThan( 0 );
+			await page.evaluate( () => new Promise( ( done ) => requestAnimationFrame( () => requestAnimationFrame( done ) ) ) );
+			expect( await page.evaluate( () => ( window as unknown as { perf3dScrolls: number } ).perf3dScrolls ) ).toBe( 0 );
 			expect( await page.evaluate( () => window.scrollY ) ).toBe( scrolled );
 
 			for ( let i = 0; i < 8; i++ ) {

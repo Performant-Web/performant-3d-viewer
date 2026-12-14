@@ -163,7 +163,8 @@
 		};
 	}
 
-	// model-viewer applies these on every set, even to the value they already have (hasChanged is always true).
+	// model-viewer applies these on every set, even to the value they already have: it declares all three
+	// with hasChanged: () => true (assets/vendor/model-viewer/model-viewer.min.js, line 1117; src/features/controls.ts upstream).
 	function resetCamera( viewer, home ) {
 		if ( ! home ) {
 			return;
