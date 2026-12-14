@@ -151,13 +151,14 @@
 	 * Variable products whose gallery starts with a model slide (#56). WooCommerce's add-to-cart-variation.js
 	 * treats the first gallery slide and the first thumbnail as the main image's, so it would write the
 	 * variation's image onto our slide and slide back to it. We wrap its public jQuery functions (never its
-	 * file): while they run, the model slides in front hide their slide class, so WooCommerce finds the main
-	 * image, and its thumbnail change moves from ours to the main image's thumbnail. Anything that goes wrong
-	 * here leaves WooCommerce's own behaviour as it was (SPEC §5.5).
+	 * file): while they run, the model slides in front hide their slide class and their thumbnails step out
+	 * of the list, so WooCommerce finds the main image and its thumbnail, as it does without the plugin.
+	 * Both are back before the call returns. Anything that goes wrong here leaves WooCommerce's own
+	 * behaviour as it was (SPEC §5.5).
 	 */
 	var hiding = false;
 
-	// The model slides in front of the main image, and the thumbnails, of the gallery this form belongs to.
+	// The model slides in front of the main image, and their thumbnails, of the gallery this form belongs to.
 	function leadingModels( $, $form ) {
 		if ( ! $form.is( '.variations_form' ) ) {
 			return null;
@@ -171,55 +172,50 @@
 		if ( ! count || count === $slides.length ) {
 			return null;
 		}
-		var $thumbs = $form.closest( '.product' ).find( '.flex-control-nav li img' );
-		return { gallery: $gallery, models: $slides.slice( 0, count ), count: count, first: $thumbs.eq( 0 ), main: $thumbs.eq( count ) };
+		var thumbs = $form.closest( '.product' ).find( '.flex-control-nav li' ).slice( 0, count ).get();
+		return { gallery: $gallery, models: $slides.slice( 0, count ), count: count, thumbs: thumbs };
 	}
 
-	// WooCommerce changed the first thumbnail, ours: put it back and make the same change to the main image's,
-	// keeping the original in data-o_src as WooCommerce's wc_set_variation_attr() does. Plain attributes only.
-	function moveThumb( found, reset ) {
-		var first = found.first[ 0 ];
-		var main = found.main[ 0 ];
-		if ( first && first.hasAttribute( 'data-o_src' ) ) {
-			var src = first.getAttribute( 'src' ) || '';
-			first.setAttribute( 'src', first.getAttribute( 'data-o_src' ) );
-			first.removeAttribute( 'data-o_src' );
-			if ( main ) {
-				if ( ! main.hasAttribute( 'data-o_src' ) ) {
-					main.setAttribute( 'data-o_src', main.getAttribute( 'src' ) || '' );
-				}
-				main.setAttribute( 'src', src );
-			}
-		} else if ( reset && main && main.hasAttribute( 'data-o_src' ) ) {
-			main.setAttribute( 'src', main.getAttribute( 'data-o_src' ) );
-		}
+	// Take the thumbnails out of the list for a moment; returns the function that puts them back in place.
+	function setThumbsAside( thumbs ) {
+		var places = thumbs.map( function ( li ) {
+			return { li: li, parent: li.parentNode, next: li.nextSibling };
+		} );
+		places.forEach( function ( place ) {
+			place.parent.removeChild( place.li );
+		} );
+		return function () {
+			places.reverse().forEach( function ( place ) {
+				place.parent.insertBefore( place.li, place.next );
+			} );
+		};
 	}
 
-	function wrapImage( $, name, reset ) {
+	function wrapImage( $, name ) {
 		var original = $.fn[ name ];
 		$.fn[ name ] = function () {
 			var found = null;
+			var restore = null;
 			try {
-				found = leadingModels( $, this );
-			} catch ( e ) {}
-			if ( ! found ) {
-				return original.apply( this, arguments );
-			}
-			var outer = ! hiding;
-			if ( outer ) {
-				hiding = true;
-				found.models.removeClass( 'woocommerce-product-gallery__image' );
+				found = hiding ? null : leadingModels( $, this );
+				if ( found ) {
+					restore = setThumbsAside( found.thumbs );
+					found.models.removeClass( 'woocommerce-product-gallery__image' );
+					hiding = true;
+				}
+			} catch ( e ) {
+				found = null;
 			}
 			try {
 				return original.apply( this, arguments );
 			} finally {
-				if ( outer ) {
+				if ( found ) {
 					found.models.addClass( 'woocommerce-product-gallery__image' );
 					hiding = false;
 				}
-				try {
-					moveThumb( found, reset );
-				} catch ( e ) {}
+				if ( restore ) {
+					restore();
+				}
 			}
 		};
 	}
@@ -252,8 +248,8 @@
 		if ( ! document.querySelector( '.variations_form' ) || ! document.querySelector( '.images .woocommerce-product-gallery__image.perf3d-slide' ) ) {
 			return;
 		}
-		wrapImage( $, 'wc_variations_image_update', false );
-		wrapImage( $, 'wc_variations_image_reset', true );
+		wrapImage( $, 'wc_variations_image_update' );
+		wrapImage( $, 'wc_variations_image_reset' );
 		$.fn.wc_variations_image_update.perf3d = true;
 		if ( $.fn.wc_maybe_trigger_slide_position_reset ) {
 			wrapSlideReset( $ );
