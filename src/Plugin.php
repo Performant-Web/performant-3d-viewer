@@ -29,6 +29,7 @@ final class Plugin {
 		self::$booted = true;
 
 		Uploads::register();
+		StlAttachments::register();
 		add_action( 'init', array( Shortcode::class, 'register' ) );
 		add_action( 'wp', array( Gallery::class, 'register' ) );
 
