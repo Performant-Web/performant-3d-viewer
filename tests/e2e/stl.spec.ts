@@ -47,7 +47,8 @@ test.describe( 'STL', () => {
 			expect( src?.endsWith( `/${ ids.glb }` ) ).toBe( true );
 			await press( page.getByRole( 'button', { name: 'View in 3D' } ), testInfo );
 			const viewer = await expectLoaded( page );
-			await expect( viewer ).toHaveAttribute( 'src', /\.stl\.glb$/ );
+			// The loader sets the src property, which <model-viewer> doesn't reflect to the attribute.
+			expect( await viewer.evaluate( ( el ) => ( el as HTMLElement & { src: string } ).src ) ).toMatch( /\.stl\.glb$/ );
 		} );
 	} );
 
@@ -81,10 +82,14 @@ test.describe( 'STL', () => {
 		const slide = page.locator( '.woocommerce-product-gallery__image.perf3d-slide' );
 		await expect( slide ).toHaveCount( 1 );
 		await expect( slide.locator( 'img[src*="perf3d-e2e-stl-poster"]' ) ).toHaveCount( 1 );
-		await page.locator( '.woocommerce-product-gallery .flex-control-thumbs img' ).nth( 1 ).click();
-		await expect( slide ).toHaveClass( /flex-active-slide/ );
+		// With the theme's slider, show the model's slide first; without it, the slides are all on the page.
+		const thumbs = page.locator( '.woocommerce-product-gallery .flex-control-thumbs img' );
+		if ( ( await thumbs.count() ) > 1 ) {
+			await thumbs.nth( 1 ).click();
+			await expect( slide ).toHaveClass( /flex-active-slide/ );
+		}
 		await slide.getByRole( 'button', { name: 'View in 3D' } ).click();
 		const viewer = await expectLoaded( page, slide );
-		expect( ( await viewer.getAttribute( 'src' ) )?.endsWith( `${ name }.stl.glb` ) ).toBe( true );
+		expect( ( await viewer.evaluate( ( el ) => ( el as HTMLElement & { src: string } ).src ) ).endsWith( `${ name }.stl.glb` ) ).toBe( true );
 	} );
 } );
