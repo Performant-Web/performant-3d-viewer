@@ -4,6 +4,7 @@
  *
  * Setup copies the fixture models and a poster into uploads, makes their attachments directly (the
  * upload MIME rules are #2's, not this test's), and pages with the shortcode. It prints their IDs and URLs as JSON.
+ * tests/e2e/viewer-failure.spec.ts uses it too, for its "corrupt" page: a GLB cut short after 1,024 bytes (#79).
  *
  * @package Performant\ThreeDViewer
  */
@@ -55,6 +56,10 @@ $perf3d_box    = $perf3d_attach( $perf3d_models . '/Box.glb', 'perf3d-e2e-box.gl
 $perf3d_draco  = $perf3d_attach( $perf3d_models . '/Box-draco.glb', 'perf3d-e2e-box-draco.glb', 'model/gltf-binary' );
 $perf3d_ktx2   = $perf3d_attach( $perf3d_models . '/BoxTextured-ktx2.glb', 'perf3d-e2e-box-ktx2.glb', 'model/gltf-binary' );
 $perf3d_gone   = $perf3d_attach( '', 'perf3d-e2e-missing.glb', 'model/gltf-binary', false );
+// A valid header and a body cut short: the file downloads, then the library can't parse it (#79).
+$perf3d_cut = wp_upload_dir()['path'] . '/perf3d-e2e-corrupt.glb';
+file_put_contents( $perf3d_cut, (string) file_get_contents( $perf3d_models . '/Box.glb', false, null, 0, 1024 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- test fixture, a local file.
+$perf3d_corrupt = $perf3d_attach( '', 'perf3d-e2e-corrupt.glb', 'model/gltf-binary', false );
 $perf3d_poster = $perf3d_attach( ABSPATH . 'wp-admin/images/w-logo-blue.png', 'perf3d-e2e-poster.png', 'image/png' );
 
 $perf3d_ids = array(
@@ -62,6 +67,7 @@ $perf3d_ids = array(
 	'draco'   => $perf3d_page( 'perf3d e2e draco', sprintf( '[performant_3d_viewer id="%d"]', $perf3d_draco ) ),
 	'ktx2'    => $perf3d_page( 'perf3d e2e ktx2', sprintf( '[performant_3d_viewer id="%d"]', $perf3d_ktx2 ) ),
 	'missing' => $perf3d_page( 'perf3d e2e missing', sprintf( '[performant_3d_viewer id="%d" poster="%d"]', $perf3d_gone, $perf3d_poster ) ),
+	'corrupt' => $perf3d_page( 'perf3d e2e corrupt', sprintf( '[performant_3d_viewer id="%d" poster="%d"]', $perf3d_corrupt, $perf3d_poster ) ),
 	'plain'   => $perf3d_page( 'perf3d e2e plain', 'No model here.' ),
 );
 
