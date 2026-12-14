@@ -7,6 +7,7 @@
  * model ("plain"), and the model with no images ("noimages"). It prints their URLs as JSON.
  * For tests/e2e/viewer-failure.spec.ts (#79), two more like "model" whose model fails: a GLB cut short
  * after 1,024 bytes ("corrupt") and one whose file isn't there ("missing").
+ * For #56, a variable product with the model before the main image and two variations ("variable").
  *
  * @package Performant\ThreeDViewer
  */
@@ -101,12 +102,59 @@ $perf3d_corrupt = $perf3d_attach( '', 'perf3d-gallery-corrupt.glb', 'model/gltf-
 $perf3d_missing = $perf3d_attach( '', 'perf3d-gallery-missing.glb', 'model/gltf-binary' );
 $perf3d_images  = array( $perf3d_first, $perf3d_second );
 
+// A variable product with the model before the main image (#56): "Red" has its own image, not in the
+// gallery; "Blue" has the second gallery image.
+$perf3d_variable = static function ( array $images, array $models, array $variation_images ) use ( $perf3d_marker ): int {
+	$attribute = new WC_Product_Attribute();
+	$attribute->set_name( 'Colour' );
+	$attribute->set_options( array_keys( $variation_images ) );
+	$attribute->set_visible( true );
+	$attribute->set_variation( true );
+
+	$product = new WC_Product_Variable();
+	$product->set_name( 'perf3d e2e gallery variable' );
+	$product->set_status( 'publish' );
+	$product->set_image_id( $images[0] );
+	$product->set_gallery_image_ids( array_slice( $images, 1 ) );
+	$product->set_attributes( array( $attribute ) );
+	$id = $product->save();
+	update_post_meta( $id, $perf3d_marker, 1 );
+	update_post_meta( $id, '_perf3d_models', $models );
+
+	foreach ( $variation_images as $option => $image ) {
+		$variation = new WC_Product_Variation();
+		$variation->set_parent_id( $id );
+		$variation->set_attributes( array( 'colour' => $option ) );
+		$variation->set_regular_price( '10' );
+		$variation->set_image_id( $image );
+		update_post_meta( $variation->save(), $perf3d_marker, 1 );
+	}
+	WC_Product_Variable::sync( $id );
+	return $id;
+};
+
+$perf3d_own = $perf3d_attach( $perf3d_square( 96, 180, 72 ), 'perf3d-gallery-variation.png', 'image/png' );
+
 $perf3d_ids = array(
 	'model'    => $perf3d_product( 'perf3d e2e gallery model', $perf3d_images, $perf3d_slides( $perf3d_model ) ),
 	'plain'    => $perf3d_product( 'perf3d e2e gallery plain', $perf3d_images, array() ),
 	'noimages' => $perf3d_product( 'perf3d e2e gallery no images', array(), $perf3d_slides( $perf3d_model ) ),
 	'corrupt'  => $perf3d_product( 'perf3d e2e gallery corrupt', $perf3d_images, $perf3d_slides( $perf3d_corrupt ) ),
 	'missing'  => $perf3d_product( 'perf3d e2e gallery missing', $perf3d_images, $perf3d_slides( $perf3d_missing ) ),
+	'variable' => $perf3d_variable(
+		$perf3d_images,
+		array(
+			array(
+				'id'     => $perf3d_model,
+				'poster' => $perf3d_poster,
+				'after'  => 0,
+			),
+		),
+		array(
+			'Red'  => $perf3d_own,
+			'Blue' => $perf3d_second,
+		)
+	),
 );
 
 echo wp_json_encode( array_map( 'get_permalink', $perf3d_ids ) );

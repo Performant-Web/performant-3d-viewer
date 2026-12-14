@@ -146,4 +146,116 @@
 			start( container );
 		}
 	} );
+
+	/*
+	 * Variable products whose gallery starts with a model slide (#56). WooCommerce's add-to-cart-variation.js
+	 * treats the first gallery slide and the first thumbnail as the main image's, so it would write the
+	 * variation's image onto our slide and slide back to it. We wrap its public jQuery functions (never its
+	 * file): while they run, the model slides in front hide their slide class, so WooCommerce finds the main
+	 * image, and its thumbnail change moves from ours to the main image's thumbnail. Anything that goes wrong
+	 * here leaves WooCommerce's own behaviour as it was (SPEC §5.5).
+	 */
+	var hiding = false;
+
+	// The model slides in front of the main image, and the thumbnails, of the gallery this form belongs to.
+	function leadingModels( $, $form ) {
+		if ( ! $form.is( '.variations_form' ) ) {
+			return null;
+		}
+		var $gallery = $form.closest( '.product' ).find( '.images' );
+		var $slides = $gallery.find( '.woocommerce-product-gallery__image' );
+		var count = 0;
+		while ( count < $slides.length && $( $slides[ count ] ).hasClass( 'perf3d-slide' ) ) {
+			count++;
+		}
+		if ( ! count || count === $slides.length ) {
+			return null;
+		}
+		var $thumbs = $form.closest( '.product' ).find( '.flex-control-nav li img' );
+		return { gallery: $gallery, models: $slides.slice( 0, count ), count: count, first: $thumbs.eq( 0 ), main: $thumbs.eq( count ) };
+	}
+
+	// WooCommerce changed the first thumbnail, ours: put it back and make the same change to the main image's.
+	function moveThumb( found, reset ) {
+		var original = found.first.attr( 'data-o_src' );
+		if ( undefined !== original ) {
+			var src = found.first.attr( 'src' );
+			found.first.attr( 'src', original ).removeAttr( 'data-o_src' );
+			if ( found.main.length ) {
+				found.main.wc_set_variation_attr( 'src', src );
+			}
+		} else if ( reset && found.main.length ) {
+			found.main.wc_reset_variation_attr( 'src' );
+		}
+	}
+
+	function wrapImage( $, name, reset ) {
+		var original = $.fn[ name ];
+		$.fn[ name ] = function () {
+			var found = null;
+			try {
+				found = leadingModels( $, this );
+			} catch ( e ) {}
+			if ( ! found ) {
+				return original.apply( this, arguments );
+			}
+			var outer = ! hiding;
+			if ( outer ) {
+				hiding = true;
+				found.models.removeClass( 'woocommerce-product-gallery__image' );
+			}
+			try {
+				return original.apply( this, arguments );
+			} finally {
+				if ( outer ) {
+					found.models.addClass( 'woocommerce-product-gallery__image' );
+					hiding = false;
+				}
+				try {
+					moveThumb( found, reset );
+				} catch ( e ) {}
+			}
+		};
+	}
+
+	// WooCommerce slides to position 0 when the image changes; the main image is after our slides.
+	function wrapSlideReset( $ ) {
+		var original = $.fn.wc_maybe_trigger_slide_position_reset;
+		$.fn.wc_maybe_trigger_slide_position_reset = function ( variation ) {
+			var found = null;
+			try {
+				found = leadingModels( $, this );
+			} catch ( e ) {}
+			if ( ! found || ! found.gallery.data( 'flexslider' ) ) {
+				return original.apply( this, arguments );
+			}
+			var image = variation && variation.image_id ? variation.image_id : '';
+			var changed = this.attr( 'current-image' ) !== image;
+			this.attr( 'current-image', image );
+			if ( changed ) {
+				found.gallery.flexslider( found.count );
+			}
+		};
+	}
+
+	function wrapVariations() {
+		var $ = window.jQuery;
+		if ( ! $ || ! $.fn || ! $.fn.wc_variations_image_update || $.fn.wc_variations_image_update.perf3d ) {
+			return;
+		}
+		if ( ! document.querySelector( '.variations_form' ) || ! document.querySelector( '.images .woocommerce-product-gallery__image.perf3d-slide' ) ) {
+			return;
+		}
+		wrapImage( $, 'wc_variations_image_update', false );
+		wrapImage( $, 'wc_variations_image_reset', true );
+		$.fn.wc_variations_image_update.perf3d = true;
+		if ( $.fn.wc_maybe_trigger_slide_position_reset ) {
+			wrapSlideReset( $ );
+		}
+	}
+
+	// The loader is deferred, so WooCommerce's footer scripts have run and its forms start after this.
+	try {
+		wrapVariations();
+	} catch ( e ) {}
 }() );
