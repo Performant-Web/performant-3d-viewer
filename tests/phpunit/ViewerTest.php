@@ -89,7 +89,7 @@ class ViewerTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'perf3d-viewer__placeholder', $html );
 	}
 
-	public function test_returns_nothing_for_an_image_an_stl_or_a_post() {
+	public function test_returns_nothing_for_an_image_or_a_post() {
 		$image = self::factory()->attachment->create_object(
 			array(
 				'file'           => 'a.jpg',
@@ -98,10 +98,29 @@ class ViewerTest extends WP_UnitTestCase {
 		);
 
 		$this->assertSame( '', Viewer::render( $image ) );
-		$this->assertSame( '', Viewer::render( $this->model( 'model/stl', 'part.stl' ) ) );
 		$this->assertSame( '', Viewer::render( self::factory()->post->create() ) );
 		$this->assertSame( '', Viewer::render( 0 ) );
 		$this->assertFalse( wp_script_is( Viewer::SCRIPT, 'enqueued' ) );
+	}
+
+	public function test_a_converted_stl_shows_the_glb_made_from_it() {
+		$stl = $this->model( 'model/stl', 'part.stl' );
+		wp_update_attachment_metadata( $stl, array( 'perf3d_glb' => '2026/12/part.stl.glb' ) );
+
+		$html = Viewer::render( $stl );
+
+		$this->assertStringContainsString( 'data-perf3d-src="' . esc_url( wp_get_upload_dir()['baseurl'] . '/2026/12/part.stl.glb' ) . '"', $html );
+		$this->assertTrue( wp_script_is( Viewer::SCRIPT, 'enqueued' ) );
+	}
+
+	public function test_an_stl_without_a_glb_prints_and_enqueues_nothing() {
+		$failed = $this->model( 'model/stl', 'failed.stl' );
+		wp_update_attachment_metadata( $failed, array( 'perf3d_glb_error' => 'The STL file could not be read' ) );
+
+		$this->assertSame( '', Viewer::render( $failed ) );
+		$this->assertSame( '', Viewer::render( $this->model( 'model/stl', 'before-25.stl' ) ) );
+		$this->assertFalse( wp_script_is( Viewer::SCRIPT, 'enqueued' ) );
+		$this->assertFalse( wp_style_is( Viewer::STYLE, 'enqueued' ) );
 	}
 
 	public function test_enqueues_the_loader_and_stylesheet_only_when_called() {

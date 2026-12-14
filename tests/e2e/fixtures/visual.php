@@ -4,11 +4,14 @@
  *
  * Setup copies each fixture model into uploads, makes its attachment directly, and a page per model whose
  * shortcode prints Viewer::render() with the viewer's real defaults (no poster). It prints the pages' URLs as JSON.
+ * The STL gets its metadata generated, so StlAttachments makes the GLB the viewer shows (#26).
  *
  * @package Performant\ThreeDViewer
  */
 
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals -- runs in wp eval-file's scope, test-only.
+
+require_once ABSPATH . 'wp-admin/includes/image.php';
 
 $perf3d_marker = 'perf3d_e2e_visual';
 
@@ -23,20 +26,24 @@ if ( 'setup' !== ( $args[0] ?? '' ) ) {
 $perf3d_models = dirname( __DIR__, 2 ) . '/fixtures/models';
 $perf3d_urls   = array();
 
-foreach ( array( 'Box', 'Box-draco', 'BoxTextured', 'BoxTextured-ktx2', 'MetalRoughSpheresNoTextures' ) as $perf3d_name ) {
+foreach ( array( 'Box', 'Box-draco', 'BoxTextured', 'BoxTextured-ktx2', 'MetalRoughSpheresNoTextures', 'ChamferCube' ) as $perf3d_name ) {
+	$perf3d_ext     = 'ChamferCube' === $perf3d_name ? 'stl' : 'glb';
 	$perf3d_uploads = wp_upload_dir();
-	$perf3d_file    = $perf3d_uploads['path'] . '/perf3d-e2e-visual-' . $perf3d_name . '.glb';
-	copy( $perf3d_models . '/' . $perf3d_name . '.glb', $perf3d_file );
+	$perf3d_file    = $perf3d_uploads['path'] . '/perf3d-e2e-visual-' . $perf3d_name . '.' . $perf3d_ext;
+	copy( $perf3d_models . '/' . $perf3d_name . '.' . $perf3d_ext, $perf3d_file );
 
 	$perf3d_model = wp_insert_attachment(
 		array(
 			'post_title'     => $perf3d_name,
-			'post_mime_type' => 'model/gltf-binary',
+			'post_mime_type' => 'stl' === $perf3d_ext ? 'model/stl' : 'model/gltf-binary',
 			'post_status'    => 'inherit',
 			'guid'           => $perf3d_uploads['url'] . '/' . basename( $perf3d_file ),
 		),
 		$perf3d_file
 	);
+	if ( 'stl' === $perf3d_ext ) {
+		wp_update_attachment_metadata( $perf3d_model, wp_generate_attachment_metadata( $perf3d_model, $perf3d_file ) );
+	}
 	update_post_meta( $perf3d_model, $perf3d_marker, 1 );
 
 	$perf3d_page = wp_insert_post(
