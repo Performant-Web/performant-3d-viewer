@@ -36,3 +36,6 @@ require_once __DIR__ . '/src/Autoloader.php';
 Performant\ThreeDViewer\Autoloader::register( __DIR__ . '/src' );
 
 add_action( 'plugins_loaded', array( Performant\ThreeDViewer\Plugin::class, 'boot' ) );
+
+// SCRATCH (#48 self-check, never merged): translation loaded before init.
+__( 'View in 3D', 'performant-3d-viewer' );
