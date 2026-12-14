@@ -104,15 +104,18 @@ test.describe( 'Autoloaded options (QUALITY §3)', () => {
 			await expect( page.locator( '#message.updated' ).filter( { hasText: 'Product updated.' } ) ).toBeVisible();
 		} );
 
-		await test.step( 'as a shopper, open the product page and press "View in 3D"', async () => {
+		let stage = 'newContext';
+		await ( async () => {
 			const context = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
 			const shopper = await context.newPage();
+			stage = 'permalink';
 			const { pathname, search } = new URL( wp( `eval "echo get_permalink( ${ ids.product } );"` ) );
 			// TEMPORARY diagnostics for #22 (reverted next): the failure's state, in a step title bin/check prints.
 			const errors: string[] = [];
 			shopper.on( 'pageerror', ( e ) => errors.push( 'pageerror ' + e.message.slice( 0, 120 ) ) );
 			shopper.on( 'console', ( m ) => m.type() === 'error' && errors.push( 'console ' + m.text().slice( 0, 120 ) ) );
 			shopper.on( 'requestfailed', ( r ) => errors.push( 'reqfailed ' + r.url().slice( -60 ) ) );
+			stage = 'body';
 			let where = 'goto';
 			try {
 				await shopper.goto( pathname + search );
@@ -140,7 +143,13 @@ test.describe( 'Autoloaded options (QUALITY §3)', () => {
 					throw e;
 				} );
 			}
+			stage = 'close';
 			await context.close();
+		} )().catch( async ( e ) => {
+			const msg = String( ( e as Error ).message ).split( '\n' )[ 0 ].slice( 0, 200 );
+			await test.step( `DIAG-OUTER at ${ stage }: ${ msg }`, () => {
+				throw e;
+			} );
 		} );
 
 		const after = snapshot();
