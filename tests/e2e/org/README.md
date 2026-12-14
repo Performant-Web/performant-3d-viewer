@@ -5,8 +5,8 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | Spec | Checks |
 | --- | --- |
 | `lifecycle.spec.ts` | activate → every screen → main flow → deactivate → uninstall with a clean `debug.log` and nothing left behind (QUALITY §3.1) |
-| `no-nags.spec.ts` | no notices from us outside our own screens |
-| `menus.spec.ts` | only the menu entries SPEC §7 declares (one Tools submenu) |
+| `no-nags.spec.ts` | no notices from us outside our own screens (here: no notice marked `data-perf3d-notice` or naming us on the Dashboard, Posts, Pages, Media, Plugins, Users, Settings, Tools, WooCommerce Home and Settings, Products, or a product's edit screen outside our box, #46) |
+| `menus.spec.ts` | only the menu entries SPEC §7 declares (here: none, so activating adds no admin menu link, admin-bar item or Dashboard widget, #46) |
 | `no-outbound.spec.ts` | no outbound requests: through activate, a GLB upload, the product panel, the gallery and shortcode viewers and deactivate, no HTTP request from our PHP files (a must-use log, `tests/e2e/fixtures/outbound-log.php`) and no browser request to a host the same pages don't request with the plugin inactive (#42). No consent: there is no telemetry (factory#339) |
 | `consent.spec.ts` | nothing sent before opt-in or after opt-out |
 | `security.spec.ts` | every REST route and AJAX action refuses anonymous users, subscribers and missing nonces |
