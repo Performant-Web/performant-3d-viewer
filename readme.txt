@@ -35,3 +35,4 @@ Everything is served from your own site. Nothing is loaded from a CDN or any out
 * New: a "3D models" box on the product edit screen. Add GLB and glTF models from the media library, give each a poster image and a place among the product's images, and remove them.
 * New: models show in the WooCommerce product gallery, mixed with the product's images at the places you chose, each with its own thumbnail. The 3D viewer loads only when a shopper opens it. The lightbox shows the model's poster for now.
 * New: users who can edit products can upload GLB, glTF and STL files to the media library; each file is checked by its content.
+* New: an uploaded STL file (binary or ASCII) is converted once to a GLB model beside it, light grey with a default material, for the viewer. The STL itself stays in the media library unchanged. Files over 2,000,000 triangles are not converted (filter `perf3d_stl_max_triangles`).
