@@ -12,7 +12,7 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `security.spec.ts` | every REST route and AJAX action refuses anonymous users, subscribers and missing nonces |
 | `textdomain.spec.ts` | no early text-domain loading notices; strings translatable |
 | `autoload.spec.ts` | autoloaded options grow by at most 2 KB |
-| `frontend-zero.spec.ts` | no added front-end queries or time beyond SPEC §8 |
+| `frontend-zero.spec.ts` | no added front-end queries or time beyond SPEC §8 (here: home, shop, a product, a post and a page without a model; +0 median queries and no file of ours, #36) |
 | `a11y.spec.ts` | axe-core: no serious or critical violations on our screens |
 | `upgrade.spec.ts` | upgrading from every released version keeps data and settings |
 
