@@ -5,12 +5,6 @@ import { testsCli } from './utils/debug-log';
 // doesn't (iPhone Safari, simulated in Chromium by deleting the API), and the camera put back as it was at load.
 let box: string;
 
-// Its own browser process (a worker option set at file level starts a new worker), so the window-level full
-// screen these tests enter can't carry into later specs. With the browser shared, org/autoload.spec.ts's
-// second window never finished loading its model, twice in CI on #22. The same launch options as
-// playwright.config.ts (sandbox on, SwiftShader), plus a launch timeout, which is what makes them differ.
-test.use( { launchOptions: { chromiumSandbox: true, args: [ '--enable-unsafe-swiftshader' ], timeout: 60_000 } } );
-
 const fixture = ( action: 'setup' | 'teardown' ) =>
 	testsCli( `wp eval-file wp-content/plugins/performant-3d-viewer/tests/e2e/fixtures/viewer.php ${ action }` );
 

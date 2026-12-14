@@ -108,10 +108,38 @@ test.describe( 'Autoloaded options (QUALITY §3)', () => {
 			const context = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
 			const shopper = await context.newPage();
 			const { pathname, search } = new URL( wp( `eval "echo get_permalink( ${ ids.product } );"` ) );
-			await shopper.goto( pathname + search );
-			await press( shopper.locator( '.perf3d-slide' ).getByRole( 'button', { name: 'View in 3D' } ).first(), testInfo );
-			const viewer = shopper.locator( '.perf3d-slide model-viewer' ).first();
-			await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
+			// TEMPORARY diagnostics for #22 (reverted next): the failure's state, in a step title bin/check prints.
+			const errors: string[] = [];
+			shopper.on( 'pageerror', ( e ) => errors.push( 'pageerror ' + e.message.slice( 0, 120 ) ) );
+			shopper.on( 'console', ( m ) => m.type() === 'error' && errors.push( 'console ' + m.text().slice( 0, 120 ) ) );
+			shopper.on( 'requestfailed', ( r ) => errors.push( 'reqfailed ' + r.url().slice( -60 ) ) );
+			let where = 'goto';
+			try {
+				await shopper.goto( pathname + search );
+				where = 'press';
+				await press( shopper.locator( '.perf3d-slide' ).getByRole( 'button', { name: 'View in 3D' } ).first(), testInfo );
+				where = 'loaded';
+				const viewer = shopper.locator( '.perf3d-slide model-viewer' ).first();
+				await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
+			} catch ( e ) {
+				const state = await shopper.evaluate( () => {
+					const slides = Array.from( document.querySelectorAll( '.perf3d-slide' ) );
+					return JSON.stringify( {
+						slides: slides.length,
+						cls: slides.map( ( s ) => ( s.querySelector( '.perf3d-viewer' ) || s ).className ),
+						mv: document.querySelectorAll( 'model-viewer' ).length,
+						def: !! customElements.get( 'model-viewer' ),
+						vis: document.visibilityState,
+						fsjs: document.documentElement.classList.contains( 'perf3d-fullscreen-ready' ),
+						btn: slides.map( ( s ) => { const b = s.querySelector( '.perf3d-viewer__start' ) as HTMLElement | null; return b ? `${ b.offsetWidth }x${ b.offsetHeight }` : 'none'; } ),
+						top: ( () => { const b = document.querySelector( '.perf3d-slide .perf3d-viewer__start' ); if ( ! b ) return ''; const r = b.getBoundingClientRect(); const t = document.elementFromPoint( r.x + r.width / 2, r.y + r.height / 2 ); return t ? t.tagName + '.' + t.className : 'null'; } )(),
+					} );
+				} ).catch( ( x ) => 'eval failed ' + String( x ).slice( 0, 80 ) );
+				const msg = String( ( e as Error ).message ).split( '\n' )[ 0 ].slice( 0, 160 );
+				await test.step( `DIAG at ${ where }: ${ msg } | ${ state } | ${ errors.slice( 0, 6 ).join( ' ; ' ) }`, () => {
+					throw e;
+				} );
+			}
 			await context.close();
 		} );
 
