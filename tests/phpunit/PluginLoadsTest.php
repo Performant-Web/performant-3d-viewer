@@ -35,4 +35,29 @@ class PluginLoadsTest extends WP_UnitTestCase {
 		Plugin::boot();
 		$this->assertSame( 1, did_action( 'perf3d_loaded' ) );
 	}
+
+	public function test_boot_hooks_the_woocommerce_compatibility_declaration() {
+		Plugin::boot();
+		$this->assertSame(
+			10,
+			has_action( 'before_woocommerce_init', array( Plugin::class, 'declare_woocommerce_compatibility' ) )
+		);
+	}
+
+	public function test_declaring_compatibility_without_woocommerce_does_nothing() {
+		// The shortcode works without WooCommerce: no FeaturesUtil, no notice, no error.
+		$this->assertFalse( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class, false ) );
+		$logged = 0;
+		$count  = static function () use ( &$logged ) {
+			++$logged;
+		};
+		add_action( 'doing_it_wrong_run', $count );
+		error_clear_last();
+
+		Plugin::declare_woocommerce_compatibility();
+
+		remove_action( 'doing_it_wrong_run', $count );
+		$this->assertSame( 0, $logged );
+		$this->assertNull( error_get_last() );
+	}
 }

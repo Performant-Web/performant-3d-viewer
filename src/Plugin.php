@@ -32,6 +32,8 @@ final class Plugin {
 		StlAttachments::register();
 		add_action( 'init', array( Shortcode::class, 'register' ) );
 		add_action( 'wp', array( Gallery::class, 'register' ) );
+		// Fires inside WooCommerce::init() on init, after this boot on plugins_loaded.
+		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 
 		if ( is_admin() ) {
 			Admin\ProductPanel::register();
@@ -41,5 +43,15 @@ final class Plugin {
 		 * Fires once the plugin has booted.
 		 */
 		do_action( 'perf3d_loaded' );
+	}
+
+	/**
+	 * Tell WooCommerce the plugin works with HPOS (SPEC §9): it never touches orders, and a store with HPOS
+	 * on (the default for new stores) should list it as compatible. Does nothing without WooCommerce.
+	 */
+	public static function declare_woocommerce_compatibility(): void {
+		if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', PERF3D_FILE, true );
+		}
 	}
 }
