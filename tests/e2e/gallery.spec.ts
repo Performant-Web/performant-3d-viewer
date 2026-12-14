@@ -146,7 +146,7 @@ test.describe( 'Gallery', () => {
 					await page.goto( path( products.variable ) );
 					await expect( thumbs( page ) ).toHaveCount( 2 );
 					await colour( page ).selectOption( 'Red' );
-					await expect( slides( page ).first().locator( 'img' ) ).toHaveAttribute( 'src', /perf3d-gallery-variation/ );
+					await expect( slides( page ).first().locator( 'img.wp-post-image' ) ).toHaveAttribute( 'src', /perf3d-gallery-variation/ );
 					without = await imageSources( page );
 				} finally {
 					wp( `plugin activate performant-3d-viewer ${ net }` );
@@ -159,7 +159,7 @@ test.describe( 'Gallery', () => {
 
 				await colour( page ).selectOption( 'Red' );
 				const main = slides( page ).nth( 1 );
-				await expect( main.locator( 'img' ) ).toHaveAttribute( 'src', /perf3d-gallery-variation/ );
+				await expect( main.locator( 'img.wp-post-image' ) ).toHaveAttribute( 'src', /perf3d-gallery-variation/ );
 				await expect( main ).toHaveAttribute( 'data-thumb', /perf3d-gallery-variation/ );
 				await expect( main.locator( 'a' ) ).toHaveAttribute( 'href', /perf3d-gallery-variation\.png$/ );
 				await expect( thumbs( page ).nth( 1 ) ).toHaveAttribute( 'src', /perf3d-gallery-variation/ );
@@ -173,7 +173,7 @@ test.describe( 'Gallery', () => {
 				await page.goto( path( products.variable ) );
 				await expect( thumbs( page ) ).toHaveCount( 3 );
 				const model = await modelSlide( page );
-				const first = await slides( page ).nth( 1 ).locator( 'img' ).getAttribute( 'src' );
+				const first = await slides( page ).nth( 1 ).locator( 'img.wp-post-image' ).getAttribute( 'src' );
 				const firstThumb = await thumbs( page ).nth( 1 ).getAttribute( 'src' );
 
 				await colour( page ).selectOption( 'Red' );
@@ -182,7 +182,7 @@ test.describe( 'Gallery', () => {
 				await expect( slides( page ).nth( 2 ) ).toHaveClass( /flex-active-slide/ );
 
 				await press( page.locator( 'form.variations_form .reset_variations' ), testInfo );
-				await expect( slides( page ).nth( 1 ).locator( 'img' ) ).toHaveAttribute( 'src', first! );
+				await expect( slides( page ).nth( 1 ).locator( 'img.wp-post-image' ) ).toHaveAttribute( 'src', first! );
 				await expect( thumbs( page ).nth( 1 ) ).toHaveAttribute( 'src', firstThumb! );
 				await expect( slides( page ).nth( 1 ) ).toHaveClass( /flex-active-slide/ );
 				expect( await modelSlide( page ) ).toEqual( model );
