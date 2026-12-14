@@ -8,7 +8,7 @@ import { muPlugin } from '../utils/plugin';
 // nonces, and changes nothing (QUALITY §3 security.spec, SPEC §10, #47). Tests only: no permission changes.
 type Role = 'subscriber' | 'contributor' | 'author' | 'shop_manager';
 type Setup = { product: number; model: number; modelUrl: string; users: Record< Role, number > };
-type Caller = { name: string; api: APIRequestContext; user: number; cookie: string };
+type Caller = { name: string; api: APIRequestContext; user: number; nonces: Record< string, string > };
 type EntryPoint = { hook: string; kind: 'ajax' | 'admin-post'; action: string };
 
 const SCRIPT = 'wp-content/plugins/performant-3d-viewer/tests/e2e/fixtures/security-state.php';
@@ -32,13 +32,15 @@ async function logIn( role: Role ): Promise< Caller > {
 		maxRedirects: 0,
 	} );
 	expect( res.status(), `${ role } logs in` ).toBe( 302 );
-	const cookie = ( await api.storageState() ).cookies.find( ( c ) => c.name.startsWith( 'wordpress_logged_in_' ) );
-	return { name: role, api, user: setup.users[ role ], cookie: decodeURIComponent( cookie?.value ?? '' ) };
+	const cookie = decodeURIComponent( ( await api.storageState() ).cookies.find( ( c ) => c.name.startsWith( 'wordpress_logged_in_' ) )?.value ?? '' );
+	// Valid nonces for the caller's own session, the ones core's and WooCommerce's pages would print for them.
+	// One WP-CLI call per user: each call loads WooCommerce, so the spec makes as few as it can.
+	const actions = [ 'wp_rest', 'media-form', `update-post_${ setup.product }`, 'woocommerce_save_data' ];
+	const nonces = fixture( `nonce ${ setup.users[ role ] } '${ cookie }' '${ actions.join( ',' ) }'` );
+	return { name: role, api, user: setup.users[ role ], nonces };
 }
 
-/** A valid nonce for the caller's own session, the one a page of ours would print for them. */
-const nonceFor = ( caller: Caller, action: string ): string =>
-	fixture( `nonce ${ caller.user } '${ caller.cookie }' '${ action }'` ).nonce;
+const nonceFor = ( caller: Caller, action: string ): string => caller.nonces[ action ];
 
 /** What a refusal must never show: the model's URL or file name, or our meta key. */
 async function leaks( res: APIResponse ): Promise< string[] > {
@@ -46,12 +48,16 @@ async function leaks( res: APIResponse ): Promise< string[] > {
 	return [ setup.modelUrl, 'perf3d-secret-model', '_perf3d_models' ].filter( ( secret ) => body.includes( secret ) );
 }
 
+// The state after the last refused call is the next one's before, which halves the WP-CLI calls.
+let lastHash: string | null = null;
+
 /** Calls fn, then reports anything it changed in our state or leaked. */
 async function refused( label: string, fn: () => Promise< APIResponse > ): Promise< string[] > {
-	const before = stateHash();
+	const before = lastHash ?? stateHash();
 	const res = await fn();
 	const problems = ( await leaks( res ) ).map( ( secret ) => `${ label }: answer shows ${ secret }` );
-	if ( stateHash() !== before ) {
+	lastHash = stateHash();
+	if ( lastHash !== before ) {
 		problems.push( `${ label }: changed our data (HTTP ${ res.status() })` );
 	}
 	return problems;
@@ -163,10 +169,17 @@ test.describe( 'Security: every way to change our data (QUALITY §3, SPEC §10)'
 	test.beforeAll( async () => {
 		baseURL = String( test.info().project.use.baseURL );
 		setup = fixture( `setup '${ PASSWORD }'` );
-		callers.anonymous = { name: 'anonymous', api: await request.newContext( { baseURL } ), user: 0, cookie: '' };
+		callers.anonymous = { name: 'anonymous', api: await request.newContext( { baseURL } ), user: 0, nonces: {} };
 		for ( const role of [ 'subscriber', 'contributor', 'author', 'shop_manager' ] as const ) {
 			callers[ role ] = await logIn( role );
 		}
+	} );
+
+	// Each test starts from a fresh state hash: the controls change the state on purpose.
+	test.beforeEach( () => {
+		lastHash = null;
+		// Every state check is a WP-CLI call that loads WooCommerce: give the many-call tests room.
+		test.setTimeout( 300_000 );
 	} );
 
 	test.afterAll( async () => {

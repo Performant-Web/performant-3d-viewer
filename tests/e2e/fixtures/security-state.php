@@ -6,7 +6,7 @@
  * - setup <password>: a product with a model, and one user per role the spec calls as; prints their IDs as JSON.
  * - state: a hash of every product's _perf3d_models meta, every perf3d_ option and the number of
  *   attachments with a 3D MIME type, with the parts, as JSON.
- * - nonce <user ID> <logged-in cookie> <action>: the nonce that user's browser session would get.
+ * - nonce <user ID> <logged-in cookie> <action,action,…>: the nonces that user's browser session would get.
  * - entry-points: every wp_ajax_*, wp_ajax_nopriv_*, admin_post_* and admin_post_nopriv_* action
  *   with a callback in our namespace, as JSON. Run with `--context=admin`, so admin-only hooks are added.
  * - teardown: deletes the product, the users and everything they uploaded.
@@ -48,7 +48,11 @@ if ( 'nonce' === $perf3d_action ) {
 	// wp_create_nonce() ties a nonce to the user and their session token, read from the logged-in cookie.
 	$_COOKIE[ LOGGED_IN_COOKIE ] = (string) ( $args[2] ?? '' );
 	wp_set_current_user( (int) ( $args[1] ?? 0 ) );
-	echo wp_json_encode( array( 'nonce' => wp_create_nonce( (string) ( $args[3] ?? '' ) ) ) );
+	$perf3d_nonces = array();
+	foreach ( explode( ',', (string) ( $args[3] ?? '' ) ) as $perf3d_nonce_action ) {
+		$perf3d_nonces[ $perf3d_nonce_action ] = wp_create_nonce( $perf3d_nonce_action );
+	}
+	echo wp_json_encode( $perf3d_nonces );
 	return;
 }
 
