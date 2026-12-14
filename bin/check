@@ -240,6 +240,7 @@ check_budget() {
 			local csv n
 			csv=$(runuser -u www-data -- php -d memory_limit='"$mem"' "$(command -v wp)" profile stage \
 				--fields=stage,query_count --format=csv --skip-plugins=query-monitor) || nothing "wp profile exited non-zero"
+			echo "$csv" | paste -sd" " - >&2 # each stage, for a failure to name
 			n=$(printf "%s\n" "$csv" | awk -F, "NR > 1 && \$2 ~ /^[0-9]+\$/ { s += \$2; rows++ } END { if (rows) print s }")
 			[ -n "$n" ] || nothing "wp profile printed no data row"
 			[ "$n" -gt 0 ] || nothing "wp profile counted 0 queries"
