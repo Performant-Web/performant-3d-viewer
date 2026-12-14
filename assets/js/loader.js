@@ -175,17 +175,23 @@
 		return { gallery: $gallery, models: $slides.slice( 0, count ), count: count, first: $thumbs.eq( 0 ), main: $thumbs.eq( count ) };
 	}
 
-	// WooCommerce changed the first thumbnail, ours: put it back and make the same change to the main image's.
+	// WooCommerce changed the first thumbnail, ours: put it back and make the same change to the main image's,
+	// keeping the original in data-o_src as WooCommerce's wc_set_variation_attr() does. Plain attributes only.
 	function moveThumb( found, reset ) {
-		var original = found.first.attr( 'data-o_src' );
-		if ( undefined !== original ) {
-			var src = found.first.attr( 'src' );
-			found.first.attr( 'src', original ).removeAttr( 'data-o_src' );
-			if ( found.main.length ) {
-				found.main.wc_set_variation_attr( 'src', src );
+		var first = found.first[ 0 ];
+		var main = found.main[ 0 ];
+		if ( first && first.hasAttribute( 'data-o_src' ) ) {
+			var src = first.getAttribute( 'src' ) || '';
+			first.setAttribute( 'src', first.getAttribute( 'data-o_src' ) );
+			first.removeAttribute( 'data-o_src' );
+			if ( main ) {
+				if ( ! main.hasAttribute( 'data-o_src' ) ) {
+					main.setAttribute( 'data-o_src', main.getAttribute( 'src' ) || '' );
+				}
+				main.setAttribute( 'src', src );
 			}
-		} else if ( reset && found.main.length ) {
-			found.main.wc_reset_variation_attr( 'src' );
+		} else if ( reset && main && main.hasAttribute( 'data-o_src' ) ) {
+			main.setAttribute( 'src', main.getAttribute( 'data-o_src' ) );
 		}
 	}
 
