@@ -24,8 +24,11 @@ let setup: Setup;
 let baseURL: string;
 const callers: Partial< Record< 'anonymous' | Role, Caller > > = {};
 
+// An explicit empty session: without it the context gets the config's storageState, the administrator's.
+const newSession = () => request.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+
 async function logIn( role: Role ): Promise< Caller > {
-	const api = await request.newContext( { baseURL } );
+	const api = await newSession();
 	await api.get( '/wp-login.php' ); // Sets the test cookie the login form wants.
 	const res = await api.post( '/wp-login.php', {
 		form: { log: `perf3d_sec_${ role }`, pwd: PASSWORD, testcookie: '1', 'wp-submit': 'Log In' },
@@ -169,7 +172,7 @@ test.describe( 'Security: every way to change our data (QUALITY §3, SPEC §10)'
 	test.beforeAll( async () => {
 		baseURL = String( test.info().project.use.baseURL );
 		setup = fixture( `setup '${ PASSWORD }'` );
-		callers.anonymous = { name: 'anonymous', api: await request.newContext( { baseURL } ), user: 0, nonces: {} };
+		callers.anonymous = { name: 'anonymous', api: await newSession(), user: 0, nonces: {} };
 		for ( const role of [ 'subscriber', 'contributor', 'author', 'shop_manager' ] as const ) {
 			callers[ role ] = await logIn( role );
 		}
