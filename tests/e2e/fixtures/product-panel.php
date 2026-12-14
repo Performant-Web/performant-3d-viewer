@@ -1,10 +1,12 @@
 <?php
 /**
- * Test-only content for tests/e2e/product-panel.spec.ts, run with `wp eval-file … setup|state|teardown`.
+ * Test-only content for tests/e2e/product-panel.spec.ts and admin-visual.spec.ts, run with
+ * `wp eval-file … setup|state|model|teardown`.
  *
  * Setup makes a GLB attachment directly (the upload MIME rules are #2's, so REST can't upload it yet), a
  * poster image, and a published product with a main image and one gallery image. It prints their IDs as
- * JSON. State prints the product's images and models as JSON. Teardown deletes all of it.
+ * JSON. State prints the product's images and models as JSON. `model 1` saves the GLB on the product with
+ * the poster, after image 1, as the box would; `model 0` empties the list. Teardown deletes all of it.
  *
  * @package Performant\ThreeDViewer
  */
@@ -36,6 +38,24 @@ if ( 'state' === $perf3d_action ) {
 			);
 		}
 	}
+	return;
+}
+
+if ( 'model' === $perf3d_action ) {
+	$perf3d_ids = array();
+	foreach ( $perf3d_old as $perf3d_post ) {
+		$perf3d_ids[ 'product' === $perf3d_post->post_type ? 'product' : $perf3d_post->post_title ] = $perf3d_post->ID;
+	}
+	\Performant\ThreeDViewer\ProductModels::set(
+		$perf3d_ids['product'],
+		'1' === ( $args[1] ?? '' ) ? array(
+			array(
+				'id'     => $perf3d_ids['perf3d-panel-box'],
+				'poster' => $perf3d_ids['perf3d-panel-poster'],
+				'after'  => 1,
+			),
+		) : array()
+	);
 	return;
 }
 
