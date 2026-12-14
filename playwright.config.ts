@@ -59,6 +59,14 @@ export default defineConfig( {
 			use: { ...devices[ 'Desktop Chrome' ], ...chrome },
 		},
 		{
+			// TEMPORARY (removed in the next commit): fullscreen.spec.ts five times, no retries, for the lead review on #22.
+			name: 'fullscreen-repeat',
+			testMatch: '**/tests/e2e/fullscreen.spec.ts',
+			repeatEach: 5,
+			retries: 0,
+			use: { ...devices[ 'Desktop Chrome' ], ...chrome },
+		},
+		{
 			// 412 × 915, isMobile, hasTouch. Specs tap here instead of clicking (utils/press.ts).
 			name: 'chrome-mobile',
 			testMatch: SHOPPER_SPECS.map( ( name ) => `**/tests/e2e/${ name }.spec.ts` ),
