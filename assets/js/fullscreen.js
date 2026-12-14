@@ -79,7 +79,7 @@
 		}
 		overlay = true;
 		container.classList.add( 'perf3d-viewer--overlay' );
-		// MUTATION root.classList.add( 'perf3d-overlay-open' );
+		root.classList.add( 'perf3d-overlay-open' );
 		setOpen( container, true );
 	}
 
