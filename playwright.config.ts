@@ -23,6 +23,15 @@ const baseURL = process.env.WP_BASE_URL || 'http://localhost:8889';
 // The sandbox stays on either way.
 const channel = process.env.PERFCRON_BROWSER_CHANNEL ?? 'chrome';
 
+// Google Chrome stable with its sandbox on, as users run it (factory wp-stack README,
+// factory#61). Never --no-sandbox. Headless WebGL renders with SwiftShader, which needs the flag (#4).
+const chrome = { channel: channel || undefined, launchOptions: { chromiumSandbox: true, args: [ '--enable-unsafe-swiftshader' ] } };
+
+// The shopper-facing specs also run at a phone's size, with touch (SPEC §9, #39). Admin specs and
+// org/ stay desktop only: a shopper's phone is where the pain is (§3 P4), not the owner's admin.
+// fullscreen (#15), fullscreen-gallery (#16), block (#18) and stl (#26) join when they land.
+const SHOPPER_SPECS = [ 'viewer', 'gallery', 'fullscreen', 'fullscreen-gallery', 'block', 'stl' ];
+
 export default defineConfig( {
 	testDir: './tests/e2e',
 	outputDir: path.join( process.env.WP_ARTIFACTS_PATH, 'test-results' ),
@@ -44,12 +53,16 @@ export default defineConfig( {
 		screenshot: 'on',
 		video: 'on',
 	},
-	// Google Chrome stable with its sandbox on, as users run it (factory wp-stack README,
-	// factory#61). Never --no-sandbox. Headless WebGL renders with SwiftShader, which needs the flag (#4).
 	projects: [
 		{
 			name: 'chrome',
-			use: { ...devices[ 'Desktop Chrome' ], channel: channel || undefined, launchOptions: { chromiumSandbox: true, args: [ '--enable-unsafe-swiftshader' ] } },
+			use: { ...devices[ 'Desktop Chrome' ], ...chrome },
+		},
+		{
+			// 412 × 915, isMobile, hasTouch. Specs tap here instead of clicking (utils/press.ts).
+			name: 'chrome-mobile',
+			testMatch: SHOPPER_SPECS.map( ( name ) => `**/tests/e2e/${ name }.spec.ts` ),
+			use: { ...devices[ 'Pixel 7' ], ...chrome },
 		},
 	],
 } );

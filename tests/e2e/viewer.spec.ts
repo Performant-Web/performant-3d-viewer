@@ -1,6 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import { test, expect, type Page } from '@wordpress/e2e-test-utils-playwright';
 import { testsCli } from './utils/debug-log';
+import { press } from './utils/press';
 
 // The viewer from the shortcode, end to end (#4): poster first, <model-viewer> from our own files on the first interaction.
 type Pages = Record< 'box' | 'draco' | 'missing' | 'plain', string >;
@@ -61,10 +62,12 @@ test.describe( 'Viewer', () => {
 	} );
 
 	for ( const name of [ 'box', 'draco' ] as const ) {
-		test( `"View in 3D" loads ${ name } from this site only`, async ( { page, baseURL } ) => {
+		test( `"View in 3D" loads ${ name } from this site only`, async ( { page, baseURL }, testInfo ) => {
 			const urls = recordRequests( page );
 			await page.goto( path( pages[ name ] ) );
-			await page.getByRole( 'button', { name: 'View in 3D' } ).click();
+			await page.waitForLoadState( 'networkidle' );
+			expect( urls.filter( ( url ) => url.includes( 'model-viewer.min.js' ) || /\.glb(\?|$)/.test( url ) ) ).toEqual( [] );
+			await press( page.getByRole( 'button', { name: 'View in 3D' } ), testInfo );
 			await expectModelLoaded( page );
 
 			expect( urls.some( ( url ) => url.includes( 'model-viewer.min.js' ) ) ).toBe( true );
@@ -88,11 +91,11 @@ test.describe( 'Viewer', () => {
 		await expect( viewer ).toBeFocused();
 	} );
 
-	test( 'a model that 404s keeps the poster and says "3D view unavailable"', async ( { page } ) => {
+	test( 'a model that 404s keeps the poster and says "3D view unavailable"', async ( { page }, testInfo ) => {
 		const errors: string[] = [];
 		page.on( 'pageerror', ( error ) => errors.push( error.message ) );
 		await page.goto( path( pages.missing ) );
-		await page.getByRole( 'button', { name: 'View in 3D' } ).click();
+		await press( page.getByRole( 'button', { name: 'View in 3D' } ), testInfo );
 
 		await expect( page.getByText( '3D view unavailable' ) ).toBeVisible( { timeout: 30_000 } );
 		await expect( page.locator( '.perf3d-viewer__poster' ) ).toBeVisible();
