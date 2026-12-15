@@ -27,6 +27,20 @@ class PluginLoadsTest extends WP_UnitTestCase {
 		$this->assertSame( $data['Version'], PERF3D_VERSION );
 	}
 
+	public function test_the_header_names_the_supported_woocommerce_versions() {
+		// SPEC §9, #63: WooCommerce current and one back, shown on the Plugins screen.
+		$data = get_file_data(
+			PERF3D_FILE,
+			array(
+				'requires' => 'WC requires at least',
+				'tested'   => 'WC tested up to',
+			)
+		);
+		$this->assertNotSame( '', $data['requires'] );
+		$this->assertNotSame( '', $data['tested'] );
+		$this->assertTrue( version_compare( $data['requires'], $data['tested'], '<' ) );
+	}
+
 	public function test_classes_autoload() {
 		$this->assertTrue( class_exists( Plugin::class ) );
 	}
