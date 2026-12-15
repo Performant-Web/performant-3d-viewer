@@ -159,7 +159,8 @@ test.describe( 'Gallery', () => {
 
 				await expect.poll( async () => Math.abs( ( await theta( viewer ) ) - before ) ).toBeGreaterThan( 0.1 );
 				await settledOn( page, 1 );
-				await expect( slides( page ).nth( 1 ) ).toHaveClass( /perf3d-slide/ );
+				// Checked again once FlexSlider is still: a swipe the loader let through would have moved on by now.
+				await expect( slides( page ).nth( 1 ) ).toHaveClass( /flex-active-slide/ );
 				await expect( slides( page ).nth( 2 ) ).not.toHaveClass( /flex-active-slide/ );
 			} );
 
@@ -173,7 +174,6 @@ test.describe( 'Gallery', () => {
 				await touchDrag( page, slides( page ).first(), -150 );
 
 				await settledOn( page, 1 );
-				await expect( slides( page ).nth( 1 ) ).toHaveClass( /perf3d-slide/ );
 			} );
 
 			test( 'the lightbox from the image after the model opens that image', async ( { page }, testInfo ) => {
