@@ -79,7 +79,12 @@ async function whyNotLoaded( page: Page, seen: Seen ): Promise< string > {
 		const container = document.querySelector( '.perf3d-slide .perf3d-viewer' );
 		const viewer = container?.querySelector( 'model-viewer' ) as ( HTMLElement & { loaded?: boolean; src?: string } ) | null;
 		const error = container?.querySelector( '.perf3d-viewer__error' ) as HTMLElement | null;
+		// A press that never lands: the button's box, and what the page has on top of its centre.
+		const button = Array.from( document.querySelectorAll( '.perf3d-slide button' ) ).find( ( el ) => /View in 3D/.test( el.textContent ?? '' ) ) as HTMLElement | undefined;
+		const box = button?.getBoundingClientRect();
+		const onTop = box ? document.elementFromPoint( box.x + box.width / 2, box.y + box.height / 2 ) : null;
 		return {
+			button: box ? { rect: box.toJSON(), disabled: ( button as HTMLButtonElement ).disabled, onTop: onTop ? `${ onTop.tagName }.${ onTop.className }` : 'nothing' } : 'no "View in 3D" button',
 			container: container ? container.className : 'no .perf3d-slide .perf3d-viewer',
 			src: container?.getAttribute( 'data-perf3d-src' ),
 			url: window.location.href,
@@ -94,8 +99,26 @@ async function whyNotLoaded( page: Page, seen: Seen ): Promise< string > {
 	return [
 		JSON.stringify( state ),
 		`console errors: ${ seen.console.join( ' | ' ) || 'none' }`,
-		`requests after the click: ${ requests.join( ' | ' ) || 'none' }`,
+		`requests since the page loaded: ${ requests.join( ' | ' ) || 'none' }`,
 	].join( '; ' );
+}
+
+/** whyNotLoaded, never throwing: a failure while collecting the state must not take the failing step's place. */
+function pageState( page: Page, seen: Seen ): Promise< string > {
+	return whyNotLoaded( page, seen ).catch( ( problem: Error ) => `(no page state: ${ problem.message })` );
+}
+
+/** Whether the slide's <model-viewer> reports `loaded` within `timeout` ms; plain polling, so nothing fails a step. */
+async function modelLoaded( page: Page, timeout: number ): Promise< boolean > {
+	const end = Date.now() + timeout;
+	do {
+		const loaded = await page.evaluate( () => !! ( document.querySelector( '.perf3d-slide model-viewer' ) as ( Element & { loaded?: boolean } ) | null )?.loaded ).catch( () => false );
+		if ( loaded ) {
+			return true;
+		}
+		await new Promise( ( resolve ) => setTimeout( resolve, 500 ) );
+	} while ( Date.now() < end );
+	return false;
 }
 
 /** The state the shopper step needs, set again right before it, so it never depends on what ran before (#90). */
@@ -189,17 +212,19 @@ test.describe( 'Autoloaded options (QUALITY §3)', () => {
 				expect( slides, 'the .perf3d-slide elements' ).toBeGreaterThan( 0 );
 			} );
 			seen.requests.length = 0;
-			await press( shopper.locator( '.perf3d-slide' ).getByRole( 'button', { name: 'View in 3D' } ).first(), testInfo );
-			const viewer = shopper.locator( '.perf3d-slide model-viewer' ).first();
-			try {
-				await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
-			} catch ( error ) {
-				const why = await whyNotLoaded( shopper, seen );
-				console.log( why );
-				await test.step( `model not loaded: ${ why.replace( /\s+/g, ' ' ) }`, () => {
-					throw error;
-				} );
+			// Playwright names the first step that fails, even when its error is caught (#110's run 49562470444), so
+			// the press runs in a step titled with the page's state, and the wait for `loaded` throws nothing.
+			await test.step( `press "View in 3D": ${ ( await pageState( shopper, seen ) ).replace( /\s+/g, ' ' ) }`, () =>
+				press( shopper.locator( '.perf3d-slide' ).getByRole( 'button', { name: 'View in 3D' } ).first(), testInfo )
+			);
+			const loaded = await modelLoaded( shopper, 30_000 );
+			const why = loaded ? '' : await pageState( shopper, seen );
+			if ( ! loaded ) {
+				console.log( `model not loaded: ${ why }` );
 			}
+			await test.step( loaded ? 'the model loaded' : `model not loaded: ${ why.replace( /\s+/g, ' ' ) }`, () => {
+				expect( loaded, 'the model-viewer\'s loaded property within 30 s' ).toBe( true );
+			} );
 			await context.close();
 		} );
 
