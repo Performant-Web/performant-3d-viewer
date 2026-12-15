@@ -63,9 +63,9 @@ test.describe( 'axe-core: no serious or critical violation in what we print (QUA
 	test.describe( 'the "3D models" box', () => {
 		let ids: { product: number; model: number; poster: number };
 
-		/** The product's models, as the box saves them: `poster` 0 is none. */
+		/** The product's models, as the box saves them: `poster` 0 is none. None deletes the meta (a no-op, not an error, when there is none). */
 		const models = ( list: { poster: number }[] ) =>
-			wp( `post meta ${ list.length ? `update ${ ids.product } _perf3d_models '${ JSON.stringify( list.map( ( { poster }, i ) => ( { id: ids.model, poster, after: i % 2 } ) ) ) }' --format=json` : `delete ${ ids.product } _perf3d_models` }` );
+			wp( `post meta ${ list.length ? `update ${ ids.product } _perf3d_models '${ JSON.stringify( list.map( ( { poster }, i ) => ( { id: ids.model, poster, after: i % 2 } ) ) ) }' --format=json` : `delete ${ ids.product } _perf3d_models || true` }` );
 
 		test.beforeAll( () => {
 			ids = fixture( 'product-panel', 'setup' )!;
