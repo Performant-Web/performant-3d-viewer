@@ -115,6 +115,7 @@ async function asShopper( browser: Browser, baseURL: string | undefined, testInf
 	notes.push( `product ${ ids.product } ${ status }, models ${ models }` );
 	expect( status, 'the product' ).toBe( 'publish' );
 	expect( models, 'the product\'s models' ).toContain( '"id"' );
+	wp( `post update ${ ids.product } --post_status=draft` ); // DEMO ONLY (#90): never merged.
 	const context = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
 	try {
 		const shopper = await context.newPage();
