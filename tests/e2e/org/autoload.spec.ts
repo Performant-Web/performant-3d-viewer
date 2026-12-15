@@ -3,6 +3,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { testsCli } from '../utils/debug-log';
 import { installedThemes } from '../global-setup';
 import { press } from '../utils/press';
+import type { Page } from '@playwright/test';
 
 // No cost to every page load for a feature on a few pages (§3 P2, P7; factory QUALITY §3 autoload.spec, #49).
 // The plugin keeps its data in product meta (SPEC §7), so after activation and the main flow no option of
@@ -42,6 +43,70 @@ let net = '';
 let previousTheme = '';
 let comingSoon = '';
 let ids: { product: number };
+
+type Seen = { console: string[]; requests: string[] };
+
+/** Console errors, page errors and every request's outcome on the shopper's page, for a readable failure (#90). */
+function watch( page: Page ): Seen {
+	const seen: Seen = { console: [], requests: [] };
+	page.on( 'console', ( message ) => {
+		if ( message.type() === 'error' ) {
+			seen.console.push( message.text() );
+		}
+	} );
+	page.on( 'pageerror', ( error ) => seen.console.push( `${ error.name }: ${ error.message }` ) );
+	page.on( 'requestfailed', ( request ) => seen.requests.push( `FAILED ${ request.url() } (${ request.failure()?.errorText })` ) );
+	page.on( 'response', ( response ) => {
+		seen.requests.push( `${ response.status() } ${ response.url() } (${ response.headers()[ 'content-type' ] ?? 'no content-type' })` );
+	} );
+	// <model-viewer>'s error event doesn't bubble; a capturing listener on the document still sees it.
+	void page.addInitScript( () => {
+		const store = window as unknown as { perf3dErrors: string[] };
+		store.perf3dErrors = [];
+		document.addEventListener( 'error', ( event ) => {
+			const target = event.target as Element | null;
+			if ( target && target.tagName === 'MODEL-VIEWER' ) {
+				store.perf3dErrors.push( JSON.stringify( ( event as CustomEvent ).detail ?? null ) );
+			}
+		}, true );
+	} );
+	return seen;
+}
+
+/** Everything the shopper's page says about a viewer that never reported `loaded`. */
+async function whyNotLoaded( page: Page, seen: Seen ): Promise< string > {
+	const state = await page.evaluate( () => {
+		const container = document.querySelector( '.perf3d-slide .perf3d-viewer' );
+		const viewer = container?.querySelector( 'model-viewer' ) as ( HTMLElement & { loaded?: boolean; src?: string } ) | null;
+		const error = container?.querySelector( '.perf3d-viewer__error' ) as HTMLElement | null;
+		return {
+			container: container ? container.className : 'no .perf3d-slide .perf3d-viewer',
+			src: container?.getAttribute( 'data-perf3d-src' ),
+			modelViewer: viewer ? { loaded: viewer.loaded, src: viewer.src, rect: viewer.getBoundingClientRect().toJSON() } : 'not created',
+			defined: !! window.customElements.get( 'model-viewer' ),
+			errorShown: error ? ! error.hidden : 'no .perf3d-viewer__error',
+			errorEvents: ( window as unknown as { perf3dErrors?: string[] } ).perf3dErrors ?? [],
+		};
+	} );
+	return [
+		`The model never reported loaded on ${ page.url() }:`,
+		JSON.stringify( state, null, 2 ),
+		`Console errors:\n${ seen.console.join( '\n' ) || '(none)' }`,
+		`Requests after the click:\n${ seen.requests.join( '\n' ) || '(none)' }`,
+	].join( '\n' );
+}
+
+/** The state the shopper step needs, set again right before it, so it never depends on what ran before (#90). */
+function assertShopperState(): void {
+	wp( 'theme activate twentytwentyfive' );
+	wp( 'option update woocommerce_coming_soon no' );
+	wp( `plugin activate ${ SLUG } ${ net }` );
+	const status = wp( `post get ${ ids.product } --field=post_status` );
+	const models = wp( `eval "echo wp_json_encode( get_post_meta( ${ ids.product }, '_perf3d_models', true ) );"` );
+	console.log( `Shopper state: product ${ ids.product } is ${ status }, models ${ models }` );
+	expect( status, `product ${ ids.product } isn't published` ).toBe( 'publish' );
+	expect( models, `product ${ ids.product } has no model` ).toContain( '"id"' );
+}
 
 test.describe( 'Autoloaded options (QUALITY §3)', () => {
 	test.describe.configure( { mode: 'serial' } );
@@ -105,13 +170,26 @@ test.describe( 'Autoloaded options (QUALITY §3)', () => {
 		} );
 
 		await test.step( 'as a shopper, open the product page and press "View in 3D"', async () => {
+			assertShopperState();
 			const context = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
 			const shopper = await context.newPage();
+			const seen = watch( shopper );
 			const { pathname, search } = new URL( wp( `eval "echo get_permalink( ${ ids.product } );"` ) );
-			await shopper.goto( pathname + search );
+			const response = await shopper.goto( pathname + search );
+			const slides = await shopper.locator( '.perf3d-slide' ).count();
+			// P8: what the shopper got, in the job log itself (the artifact isn't always reachable, #90).
+			console.log( `Shopper page: HTTP ${ response?.status() ?? 'none' } at ${ shopper.url() }, ${ slides } .perf3d-slide element(s)` );
+			expect( response?.status(), `product page ${ pathname + search } answered ${ response?.status() } at ${ shopper.url() }` ).toBe( 200 );
+			expect( slides, `no .perf3d-slide on ${ shopper.url() }` ).toBeGreaterThan( 0 );
+			seen.requests.length = 0;
 			await press( shopper.locator( '.perf3d-slide' ).getByRole( 'button', { name: 'View in 3D' } ).first(), testInfo );
 			const viewer = shopper.locator( '.perf3d-slide model-viewer' ).first();
-			await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
+			try {
+				await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
+			} catch ( error ) {
+				console.log( await whyNotLoaded( shopper, seen ) );
+				throw error;
+			}
 			await context.close();
 		} );
 
