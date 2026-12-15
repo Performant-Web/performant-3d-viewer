@@ -85,9 +85,14 @@ test.describe( 'Viewer', () => {
 	// A self-contained .gltf (#84): buffers and texture are data URIs, so the model is one request to this site.
 	test( 'a .gltf shows its poster, and "View in 3D" loads it from this site only', async ( { page, baseURL }, testInfo ) => {
 		const urls = recordRequests( page );
-		await page.goto( path( pages.gltf ) );
-		await expect( page.locator( '.perf3d-viewer__poster' ) ).toBeVisible();
-		await page.waitForLoadState( 'networkidle' );
+		const loader = page.waitForResponse( ( response ) => response.url().includes( '/assets/js/loader.js' ) );
+		await page.goto( path( pages.gltf ) ); // Waits for `load`: the deferred loader has run by then.
+		await ( await loader ).finished();
+		// The poster is lazy, so `load` may come before it: wait for the image itself, not for the network to go quiet.
+		const poster = page.locator( 'img.perf3d-viewer__poster' );
+		await expect( poster ).toBeVisible();
+		await expect.poll( () => poster.evaluate( ( img: HTMLImageElement ) => img.complete && img.naturalWidth > 0 ) ).toBe( true );
+		expect( urls.some( ( url ) => url.includes( '/performant-3d-viewer/assets/js/loader.js' ) ) ).toBe( true );
 		expect( urls.filter( ( url ) => url.includes( 'model-viewer.min.js' ) || /\.gltf(\?|$)/.test( url ) ) ).toEqual( [] );
 
 		await press( page.getByRole( 'button', { name: 'View in 3D' } ), testInfo );
