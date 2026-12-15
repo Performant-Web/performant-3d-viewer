@@ -66,7 +66,6 @@ class ViewerTest extends WP_UnitTestCase {
 				'alt'               => 'Oak chair',
 				'tone-mapping'      => 'neutral',
 				'environment-image' => 'neutral',
-				'loading'           => 'eager',
 				'exposure'          => '1.2',
 			),
 			$attributes
