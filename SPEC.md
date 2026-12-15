@@ -63,6 +63,7 @@ The leader (3D Viewer by bPlugins, 9,000+ installs) is maintained and well rated
 
 ## 9. Compatibility and tests
 - WordPress oldest-supported, most-common and newest (as cm); WooCommerce current and one back; HPOS on.
+- HPOS and block checkout declared compatible.
 - Themes in e2e: Storefront, Twenty Twenty-Five (block theme), Astra; builders in a manual checklist at first: Oxygen (the neighbour), Elementor.
 - Playwright: Chromium plus **WebKit** (iPhone Safari behaviour), at mobile and desktop sizes.
 - **Visual regression:** fixed GLB test models (including a textured one) rendered to images and compared on every PR (Must never 3).

@@ -57,12 +57,14 @@ final class Plugin {
 	}
 
 	/**
-	 * Tell WooCommerce the plugin works with HPOS (SPEC §9): it never touches orders, and a store with HPOS
-	 * on (the default for new stores) should list it as compatible. Does nothing without WooCommerce.
+	 * Tell WooCommerce the plugin works with HPOS and the cart and checkout blocks (SPEC §9): it never touches
+	 * orders, the cart or checkout, and a store using them (the default for new stores) should list it as
+	 * compatible. Does nothing without WooCommerce.
 	 */
 	public static function declare_woocommerce_compatibility(): void {
 		if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
 			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', PERF3D_FILE, true );
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', PERF3D_FILE, true );
 		}
 	}
 }
