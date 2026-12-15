@@ -55,6 +55,7 @@ $perf3d_models = dirname( __DIR__, 2 ) . '/fixtures/models';
 $perf3d_box    = $perf3d_attach( $perf3d_models . '/Box.glb', 'perf3d-e2e-box.glb', 'model/gltf-binary' );
 $perf3d_draco  = $perf3d_attach( $perf3d_models . '/Box-draco.glb', 'perf3d-e2e-box-draco.glb', 'model/gltf-binary' );
 $perf3d_ktx2   = $perf3d_attach( $perf3d_models . '/BoxTextured-ktx2.glb', 'perf3d-e2e-box-ktx2.glb', 'model/gltf-binary' );
+$perf3d_gltf   = $perf3d_attach( $perf3d_models . '/BoxTextured.gltf', 'perf3d-e2e-box.gltf', 'model/gltf+json' );
 $perf3d_gone   = $perf3d_attach( '', 'perf3d-e2e-missing.glb', 'model/gltf-binary', false );
 // A valid header and a body cut short: the file downloads, then the library can't parse it (#79).
 $perf3d_cut = wp_upload_dir()['path'] . '/perf3d-e2e-corrupt.glb';
@@ -66,6 +67,7 @@ $perf3d_ids = array(
 	'box'     => $perf3d_page( 'perf3d e2e box', sprintf( '[performant_3d_viewer id="%d" poster="%d"]', $perf3d_box, $perf3d_poster ) ),
 	'draco'   => $perf3d_page( 'perf3d e2e draco', sprintf( '[performant_3d_viewer id="%d"]', $perf3d_draco ) ),
 	'ktx2'    => $perf3d_page( 'perf3d e2e ktx2', sprintf( '[performant_3d_viewer id="%d"]', $perf3d_ktx2 ) ),
+	'gltf'    => $perf3d_page( 'perf3d e2e gltf', sprintf( '[performant_3d_viewer id="%d" poster="%d"]', $perf3d_gltf, $perf3d_poster ) ),
 	'missing' => $perf3d_page( 'perf3d e2e missing', sprintf( '[performant_3d_viewer id="%d" poster="%d"]', $perf3d_gone, $perf3d_poster ) ),
 	'corrupt' => $perf3d_page( 'perf3d e2e corrupt', sprintf( '[performant_3d_viewer id="%d" poster="%d"]', $perf3d_corrupt, $perf3d_poster ) ),
 	'plain'   => $perf3d_page( 'perf3d e2e plain', 'No model here.' ),

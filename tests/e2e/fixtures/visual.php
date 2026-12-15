@@ -4,6 +4,7 @@
  *
  * Setup copies each fixture model into uploads, makes its attachment directly, and a page per model whose
  * shortcode prints Viewer::render() with the viewer's real defaults (no poster). It prints the pages' URLs as JSON.
+ * `BoxTextured-gltf` is the same box as a self-contained .gltf (#84), keyed by name; the others are GLBs.
  *
  * @package Performant\ThreeDViewer
  */
@@ -23,15 +24,25 @@ if ( 'setup' !== ( $args[0] ?? '' ) ) {
 $perf3d_models = dirname( __DIR__, 2 ) . '/fixtures/models';
 $perf3d_urls   = array();
 
-foreach ( array( 'Box', 'Box-draco', 'BoxTextured', 'BoxTextured-ktx2', 'MetalRoughSpheresNoTextures' ) as $perf3d_name ) {
+$perf3d_fixtures = array(
+	'Box'                         => 'Box.glb',
+	'Box-draco'                   => 'Box-draco.glb',
+	'BoxTextured'                 => 'BoxTextured.glb',
+	'BoxTextured-gltf'            => 'BoxTextured.gltf',
+	'BoxTextured-ktx2'            => 'BoxTextured-ktx2.glb',
+	'MetalRoughSpheresNoTextures' => 'MetalRoughSpheresNoTextures.glb',
+);
+
+foreach ( $perf3d_fixtures as $perf3d_name => $perf3d_source ) {
+	$perf3d_ext     = pathinfo( $perf3d_source, PATHINFO_EXTENSION );
 	$perf3d_uploads = wp_upload_dir();
-	$perf3d_file    = $perf3d_uploads['path'] . '/perf3d-e2e-visual-' . $perf3d_name . '.glb';
-	copy( $perf3d_models . '/' . $perf3d_name . '.glb', $perf3d_file );
+	$perf3d_file    = $perf3d_uploads['path'] . '/perf3d-e2e-visual-' . $perf3d_name . '.' . $perf3d_ext;
+	copy( $perf3d_models . '/' . $perf3d_source, $perf3d_file );
 
 	$perf3d_model = wp_insert_attachment(
 		array(
 			'post_title'     => $perf3d_name,
-			'post_mime_type' => 'model/gltf-binary',
+			'post_mime_type' => 'gltf' === $perf3d_ext ? 'model/gltf+json' : 'model/gltf-binary',
 			'post_status'    => 'inherit',
 			'guid'           => $perf3d_uploads['url'] . '/' . basename( $perf3d_file ),
 		),
