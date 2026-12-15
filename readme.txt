@@ -17,6 +17,8 @@ Performant 3D Viewer for WooCommerce is in development and not yet released.
 
 `[performant_3d_viewer id="123" poster="456" alt="Oak chair"]` shows the GLB or glTF file with attachment ID 123. Visitors see the poster image (attachment 456) and a "View in 3D" button. The 3D viewer only loads when they press it, so the page stays fast. If the viewer can't start, the poster stays and "3D view unavailable" is shown.
 
+`[performant_3d_viewer]` without an ID, on a single product page, shows all of that product's models from its "3D models" box, in the box's order, each with its own poster. Use it in a page builder's product template (for example Oxygen) whose gallery doesn't show the models. Anywhere else it shows nothing.
+
 Developers can change the viewer's attributes with the `perf3d_viewer_attributes` filter.
 
 = Third-party libraries =
@@ -50,4 +52,5 @@ Deleting the plugin removes which models are shown on which products. Your uploa
 * New: users who can edit products can upload GLB, glTF and STL files to the media library; each file is checked by its content.
 * New: the plugin works without WooCommerce as a plain 3D viewer through the shortcode; without WooCommerce, users who can edit posts and upload files can upload models. The product gallery and the 3D models box appear when WooCommerce is active.
 * New: an uploaded STL file (binary or ASCII) is converted once to a GLB model beside it, light grey with a default material, for the viewer. The STL itself stays in the media library unchanged. Files over 2,000,000 triangles are not converted (filter `perf3d_stl_max_triangles`).
+* New: `[performant_3d_viewer]` without an ID shows the current product's models from its "3D models" box, so a page builder's single-product template (such as Oxygen's) can show them.
 * New: deleting the plugin removes which models are shown on which products, and the GLB files it made from STL files, on every site of a network. Your uploaded models, STL files and images stay in the media library.

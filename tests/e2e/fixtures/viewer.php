@@ -5,6 +5,9 @@
  * Setup copies the fixture models and a poster into uploads, makes their attachments directly (the
  * upload MIME rules are #2's, not this test's), and pages with the shortcode. It prints their IDs and URLs as JSON.
  * tests/e2e/viewer-failure.spec.ts uses it too, for its "corrupt" page: a GLB cut short after 1,024 bytes (#79).
+ * For tests/e2e/shortcode-product.spec.ts (#67), when WooCommerce is active: a product whose content is
+ * `[performant_3d_viewer]` and whose "3D models" box holds the GLB, then the glTF ("product"), and a page
+ * with the same shortcode and no product ("noid").
  *
  * @package Performant\ThreeDViewer
  */
@@ -15,7 +18,7 @@ require_once ABSPATH . 'wp-admin/includes/image.php';
 
 $perf3d_marker = 'perf3d_e2e_viewer';
 
-foreach ( get_posts( array( 'post_type' => array( 'page', 'attachment' ), 'post_status' => 'any', 'meta_key' => $perf3d_marker, 'numberposts' => -1 ) ) as $perf3d_old ) {
+foreach ( get_posts( array( 'post_type' => array( 'page', 'product', 'attachment' ), 'post_status' => 'any', 'meta_key' => $perf3d_marker, 'numberposts' => -1 ) ) as $perf3d_old ) {
 	'attachment' === $perf3d_old->post_type ? wp_delete_attachment( $perf3d_old->ID, true ) : wp_delete_post( $perf3d_old->ID, true );
 }
 
@@ -71,6 +74,25 @@ $perf3d_ids = array(
 	'missing' => $perf3d_page( 'perf3d e2e missing', sprintf( '[performant_3d_viewer id="%d" poster="%d"]', $perf3d_gone, $perf3d_poster ) ),
 	'corrupt' => $perf3d_page( 'perf3d e2e corrupt', sprintf( '[performant_3d_viewer id="%d" poster="%d"]', $perf3d_corrupt, $perf3d_poster ) ),
 	'plain'   => $perf3d_page( 'perf3d e2e plain', 'No model here.' ),
+	'noid'    => $perf3d_page( 'perf3d e2e noid', '[performant_3d_viewer class="perf3d-e2e-shortcode"]' ),
 );
+
+if ( class_exists( 'WC_Product_Simple' ) ) {
+	$perf3d_product = new WC_Product_Simple();
+	$perf3d_product->set_name( 'perf3d e2e shortcode product' );
+	$perf3d_product->set_status( 'publish' );
+	$perf3d_product->set_regular_price( '10' );
+	$perf3d_product->set_description( '[performant_3d_viewer class="perf3d-e2e-shortcode"]' );
+	$perf3d_ids['product'] = $perf3d_product->save();
+	update_post_meta( $perf3d_ids['product'], $perf3d_marker, 1 );
+	update_post_meta(
+		$perf3d_ids['product'],
+		'_perf3d_models',
+		array(
+			array( 'id' => $perf3d_box, 'poster' => $perf3d_poster, 'after' => 0 ),
+			array( 'id' => $perf3d_gltf, 'poster' => $perf3d_poster, 'after' => 0 ),
+		)
+	);
+}
 
 echo wp_json_encode( array_map( 'get_permalink', $perf3d_ids ) );
