@@ -46,6 +46,44 @@ Tell us about any theme where the model doesn't appear.
 
 Deleting the plugin removes which models are shown on which products. Your uploaded models and images stay in the media library. The GLB files the plugin made from your STL files are deleted too; the STL files stay.
 
+= 3D view unavailable =
+
+Shoppers see this under the poster when the 3D viewer can't start. Either their browser has no WebGL (it is turned off, or the device is too old), or the model file can't be loaded: it was moved or deleted, or a security plugin, firewall or CDN rule blocks it.
+
+To fix it, open the model in Media → Library and open its file URL in a new tab. If the file doesn't download, upload the model again and choose it again in the product's "3D models" box. If it downloads, try the product page in another browser: if the model shows there, the first browser has WebGL turned off.
+
+= This glTF file needs separate files or is too large. Export the model as GLB (one file) and upload that. =
+
+A glTF file (.gltf) that points to other files (a .bin buffer or texture images) can't be uploaded on its own, and neither can a glTF over 10 MB. Export the model from your 3D or CAD tool as GLB, which puts the model, buffers and textures in one file, and upload the .glb file instead.
+
+= Sorry, you are not allowed to upload this file type. =
+
+WordPress shows this message when it refuses a file. For a GLB, glTF or STL file there are two causes.
+
+* Your account may not upload models. With WooCommerce, users who can edit products (shop managers and administrators) can. Without WooCommerce, users who can edit posts and upload files (editors and administrators) can. A developer can change this with the `perf3d_upload_capability` filter.
+* The file's content doesn't match its extension: for example a renamed file, a file that was cut short while copying, or a glTF version 1 file. Each file is checked by what is inside, not by its name. Export the model again from your 3D or CAD tool, as GLB if you can, and upload the new file.
+
+= The uploaded file exceeds the upload_max_filesize directive in php.ini. =
+
+The model is bigger than your server lets anyone upload. The media library may say "… exceeds the maximum upload size for this site." instead; Media → Add Media File shows the limit. Ask your host to raise `upload_max_filesize` and `post_max_size` in PHP.
+
+A smaller file loads faster for shoppers too: the viewer supports Draco-compressed GLB files, which most 3D tools can export and are often several times smaller.
+
+= This file is too big. Files must be less than 1500 KB in size. =
+
+On a multisite network, the network has its own upload limit, 1500 KB unless the network admin changes it, which is less than a typical 5 to 10 MB model. Ask the network admin to raise "Max upload file size" in Network Admin → Settings. Exporting the model as a Draco-compressed GLB makes it smaller too.
+
+= A product can have up to 10 models. =
+
+The "3D models" box shows this instead of its add button when the product has as many models as it can: 10 unless a developer changes it with the `perf3d_max_models` filter. Remove a model to add another.
+
+= Which filters can developers use? =
+
+* `perf3d_viewer_attributes`: the attributes the viewer gets (for example `camera-controls`, `touch-action`, `tone-mapping`, `environment-image` and `loading`), and the model's attachment ID. Return the attribute array.
+* `perf3d_max_models`: the most models one product can have. Default 10; it gets the product ID.
+* `perf3d_upload_capability`: the capability needed to upload GLB, glTF and STL files. Default `edit_products`, or `upload_files` (together with `edit_posts`) when WooCommerce isn't active.
+* `perf3d_stl_max_triangles`: the most triangles an STL file may have to be converted to a GLB model. Default 2,000,000.
+
 == Changelog ==
 
 = 0.1.0 =
@@ -63,3 +101,4 @@ Deleting the plugin removes which models are shown on which products. Your uploa
 * New: deleting the plugin removes which models are shown on which products, and the GLB files it made from STL files, on every site of a network. Your uploaded models, STL files and images stay in the media library.
 * New: Tools → Site Health → Info has a "Performant 3D Viewer" section (versions, WooCommerce and HPOS, how many products have models, the theme's gallery support) that "Copy site info to clipboard" includes, for support requests. Nothing personal is in it, and nothing is sent anywhere.
 * Docs: a "Which themes and page builders work?" FAQ entry lists the themes tested on every release and the page builders checked by hand.
+* Docs: a troubleshooting FAQ with an entry for each message a store owner can meet ("3D view unavailable", a refused upload, an upload size limit, the models limit), its cause and fix, and an entry listing the developer filters.
