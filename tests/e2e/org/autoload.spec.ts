@@ -207,10 +207,8 @@ test.describe( 'Autoloaded options (QUALITY §3)', () => {
 		const failure = await asShopper( browser, baseURL, testInfo, notes ).then( () => null, ( error: unknown ) => error );
 		const title = 'as a shopper, open the product page and press "View in 3D"';
 		await test.step( failure ? `${ title }: ${ notes.join( '; ' ).replace( /\s+/g, ' ' ) }` : title, () => {
-			if ( failure ) {
-				// Made here, so Playwright names this step (and its title) as where the test failed.
-				throw new Error( `${ notes.join( '\n' ) }\n${ ( failure as Error ).message }`, { cause: failure } );
-			}
+			// An expect failing here, not a rethrow, is what makes Playwright name this step (and its title).
+			expect( failure === null, `${ notes.join( '\n' ) }\n${ ( failure as Error | null )?.message }` ).toBe( true );
 		} );
 
 		const after = snapshot();
