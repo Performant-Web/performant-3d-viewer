@@ -1,13 +1,19 @@
 <?php
 /**
- * Test-only leftover scan for tests/e2e/org/lifecycle.spec.ts (factory QUALITY §3.1, #43), run with
- * `wp eval-file … scan [attachment IDs…]`. tests/ never ships (.distignore). It changes nothing.
+ * Test-only leftover scan for tests/e2e/org/lifecycle.spec.ts (factory QUALITY §3.1, #43, #126), run with
+ * `wp eval-file … scan [attachment IDs…] [GLB paths…]` (a number is an ID, anything else a path relative
+ * to the uploads folder), or `wp eval-file … glb <STL attachment ID>`. tests/ never ships (.distignore).
+ * It changes nothing.
  *
- * Prints JSON with:
+ * scan prints JSON with:
  *
  * - leftovers: everything of ours still stored, as "where: name" lines: options, post and user meta,
- *   cron hooks and uploads folders on every site of a network, network options, and tables;
+ *   cron hooks and uploads folders on every site of a network, the perf3d_glb and perf3d_glb_error keys
+ *   in each STL attachment's metadata, each GLB path given that still exists, network options, and tables;
  * - kept: for each attachment ID given, whether the attachment and its file still exist (SPEC §10).
+ *
+ * glb prints the STL's derived GLB, { "glb": path or null, "exists": bool }, so the spec can check the
+ * conversion happened before uninstall and keep the path for the scan after it.
  *
  * Other specs' test markers (perf3d_e2e_…) and results folders (uploads/perf3d-e2e) are the tests',
  * not the plugin's, so the scan leaves them out.
@@ -20,6 +26,28 @@
 // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- only table names are interpolated.
 
 global $wpdb;
+
+if ( 'glb' === ( $args[0] ?? '' ) ) {
+	$perf3d_stl = wp_get_attachment_metadata( (int) ( $args[1] ?? 0 ), true );
+	$perf3d_glb = is_array( $perf3d_stl ) && is_string( $perf3d_stl['perf3d_glb'] ?? null ) ? $perf3d_stl['perf3d_glb'] : null;
+	echo wp_json_encode(
+		array(
+			'glb'    => $perf3d_glb,
+			'exists' => null !== $perf3d_glb && file_exists( wp_upload_dir( null, false )['basedir'] . '/' . $perf3d_glb ),
+		)
+	);
+	return;
+}
+
+$perf3d_ids   = array();
+$perf3d_paths = array();
+foreach ( array_slice( $args, 1 ) as $perf3d_arg ) {
+	if ( ctype_digit( (string) $perf3d_arg ) ) {
+		$perf3d_ids[] = (int) $perf3d_arg;
+	} else {
+		$perf3d_paths[] = (string) $perf3d_arg;
+	}
+}
 
 $perf3d_option = '/^(_site)?(_transient_(timeout_)?)?_?perf3d_/';
 $perf3d_meta   = '/^_?perf3d_/';
@@ -34,7 +62,7 @@ $perf3d_report = static function ( string $where, array $names, string $pattern 
 	}
 };
 
-$perf3d_scan_site = static function ( string $site ) use ( $wpdb, $perf3d_report, $perf3d_option, $perf3d_meta, &$perf3d_found ): void {
+$perf3d_scan_site = static function ( string $site ) use ( $wpdb, $perf3d_report, $perf3d_option, $perf3d_meta, $perf3d_paths, &$perf3d_found ): void {
 	$like = '%perf3d\_%';
 	$perf3d_report( "{$site} options", $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $like ) ), $perf3d_option );
 	$perf3d_report( "{$site} postmeta", $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT meta_key FROM {$wpdb->postmeta} WHERE meta_key LIKE %s", $like ) ), $perf3d_meta );
@@ -47,6 +75,29 @@ $perf3d_scan_site = static function ( string $site ) use ( $wpdb, $perf3d_report
 	foreach ( (array) glob( $base . '/*perf3d*', GLOB_ONLYDIR ) as $dir ) {
 		if ( ! str_starts_with( basename( $dir ), 'perf3d-e2e' ) ) {
 			$perf3d_found[] = "{$site} uploads: " . basename( $dir );
+		}
+	}
+	foreach ( $perf3d_paths as $path ) {
+		if ( file_exists( $base . '/' . $path ) ) {
+			$perf3d_found[] = "{$site} uploads: {$path}";
+		}
+	}
+	// SPEC §7 "Uninstall": the keys live inside _wp_attachment_metadata, which the meta key scan can't see.
+	$stls = get_posts(
+		array(
+			'post_type'      => 'attachment',
+			'post_status'    => 'any',
+			'post_mime_type' => 'model/stl',
+			'fields'         => 'ids',
+			'numberposts'    => -1,
+		)
+	);
+	foreach ( $stls as $id ) {
+		$metadata = wp_get_attachment_metadata( (int) $id, true );
+		foreach ( array( 'perf3d_glb', 'perf3d_glb_error' ) as $key ) {
+			if ( is_array( $metadata ) && array_key_exists( $key, $metadata ) ) {
+				$perf3d_found[] = "{$site} attachment meta: {$key} (#{$id})";
+			}
 		}
 	}
 };
@@ -71,7 +122,7 @@ foreach ( $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', '%perf3d%' ) ) 
 }
 
 $perf3d_kept = array();
-foreach ( array_slice( $args, 1 ) as $perf3d_id ) {
+foreach ( $perf3d_ids as $perf3d_id ) {
 	$perf3d_file               = get_attached_file( (int) $perf3d_id );
 	$perf3d_kept[ $perf3d_id ] = array(
 		'attachment' => 'attachment' === get_post_type( (int) $perf3d_id ),
