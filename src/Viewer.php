@@ -92,6 +92,9 @@ final class Viewer {
 			'alt'               => $alt,
 			'tone-mapping'      => 'neutral',
 			'environment-image' => 'neutral',
+			// <model-viewer> exists only once the shopper asks for it, so load the model now. Its default (auto)
+			// waits until the element is near the viewport: a slide the gallery has scrolled away never loads.
+			'loading'           => 'eager',
 		);
 
 		/**
