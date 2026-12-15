@@ -1,0 +1,22 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "performant/viewer-3d",
+	"title": "3D Viewer",
+	"category": "media",
+	"icon": "format-image",
+	"description": "Shows a GLB or glTF model: a poster first, the 3D view when a visitor asks for it.",
+	"keywords": [ "3d", "model", "glb", "gltf" ],
+	"textdomain": "performant-3d-viewer",
+	"attributes": {
+		"modelId": { "type": "number", "default": 0 },
+		"posterId": { "type": "number", "default": 0 },
+		"alt": { "type": "string", "default": "" }
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ]
+	},
+	"editorScript": "file:./editor.js",
+	"render": "file:./render.php"
+}

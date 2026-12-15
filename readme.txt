@@ -19,6 +19,10 @@ Performant 3D Viewer for WooCommerce is in development and not yet released.
 
 Developers can change the viewer's attributes with the `perf3d_viewer_attributes` filter.
 
+= Block =
+
+The "3D Viewer" block does the same in the block editor and in block themes: choose a GLB or glTF model from the media library, and optionally a poster image and alt text in the block's settings. The editor shows the poster as a preview; the 3D view is on the published page.
+
 = Third-party libraries =
 
 Everything is served from your own site. Nothing is loaded from a CDN or any outside service.
@@ -37,3 +41,4 @@ Everything is served from your own site. Nothing is loaded from a CDN or any out
 * Fix: on a variable product whose gallery starts with a model, choosing a variation shows its image in the main image's slide and thumbnail, and "Clear" restores it, as without the plugin. The model slide stays as it is.
 * New: users who can edit products can upload GLB, glTF and STL files to the media library; each file is checked by its content.
 * New: an uploaded STL file (binary or ASCII) is converted once to a GLB model beside it, light grey with a default material, for the viewer. The STL itself stays in the media library unchanged. Files over 2,000,000 triangles are not converted (filter `perf3d_stl_max_triangles`).
+* New: the "3D Viewer" block, the same viewer as the shortcode, for pages and block themes.
