@@ -180,6 +180,11 @@ class ProductModelsTest extends WP_UnitTestCase {
 		$this->assertSame( array(), ProductModels::get( $this->product ) );
 	}
 
+	public function test_a_product_id_below_one_saves_nothing() {
+		$this->assertSame( array(), ProductModels::set( 0, array( array( 'id' => $this->model() ) ) ) );
+		$this->assertSame( array(), ProductModels::set( -1, array() ) );
+	}
+
 	public function test_a_list_with_only_invalid_entries_removes_the_meta() {
 		ProductModels::set( $this->product, array( array( 'id' => $this->model() ) ) );
 
