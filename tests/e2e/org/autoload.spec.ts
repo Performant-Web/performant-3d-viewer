@@ -201,14 +201,15 @@ test.describe( 'Autoloaded options (QUALITY §3)', () => {
 			await expect( page.locator( '#message.updated' ).filter( { hasText: 'Product updated.' } ) ).toBeVisible();
 		} );
 
-		// P8: bin/check copies only the failing top-level step's title into the CI job log, and the artifact isn't
+		// P8: bin/check copies only the title of the step an error was thrown in into the CI job log, and the artifact isn't
 		// always reachable (#90), so when the shopper's flow fails, what it saw is in that step's title.
 		const notes: string[] = [];
 		const failure = await asShopper( browser, baseURL, testInfo, notes ).then( () => null, ( error: unknown ) => error );
 		const title = 'as a shopper, open the product page and press "View in 3D"';
 		await test.step( failure ? `${ title }: ${ notes.join( '; ' ).replace( /\s+/g, ' ' ) }` : title, () => {
 			if ( failure ) {
-				throw failure;
+				// Made here, so Playwright names this step (and its title) as where the test failed.
+				throw new Error( `${ notes.join( '\n' ) }\n${ ( failure as Error ).message }`, { cause: failure } );
 			}
 		} );
 
