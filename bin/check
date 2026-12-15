@@ -33,7 +33,7 @@ LOGS="${DEV_LOGS:-$ROOT/.check-logs}"
 PLUGIN=/var/www/html/wp-content/plugins/performant-3d-viewer
 DEBUG_LOG=/var/www/html/wp-content/debug.log
 # The spec bin/check --fast runs when admin UI files change.
-UI_SPEC=tests/e2e/events.spec.ts
+UI_SPEC=tests/e2e/product-panel.spec.ts
 
 MODE=fast
 BASE=origin/main
@@ -425,7 +425,7 @@ main() {
 		mapfile -t specs < <(printf '%s\n' "${changed[@]}" | grep -E '^tests/e2e/.*\.spec\.ts$' || true)
 		if [ ${#specs[@]} -gt 0 ]; then
 			check_e2e "${specs[0]}"
-		elif grep -qE '^(assets/|src/AdminScreens\.php$|tests/e2e/)' <<<"$(printf '%s\n' "${changed[@]}")"; then
+		elif grep -qE '^(assets/|src/Admin/|tests/e2e/)' <<<"$(printf '%s\n' "${changed[@]}")"; then
 			check_e2e "$UI_SPEC"
 		else
 			skip Playwright "no admin UI files changed"
