@@ -16,13 +16,14 @@ export async function touchDrag( page: Page, locator: Locator, dx: number ): Pro
 	const session = await page.context().newCDPSession( page );
 	try {
 		await session.send( 'Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [ { x, y } ] } );
-		for ( let step = 1; step <= STEPS; step++ ) {
-			await session.send( 'Input.dispatchTouchEvent', {
-				type: 'touchMove',
-				touchPoints: [ { x: x + ( dx * step ) / STEPS, y } ],
-			} );
-		}
-		await session.send( 'Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] } );
+		// Sent without waiting for each to land (the session keeps their order): FlexSlider swipes on a
+		// short drag only if it ends within 550 ms of the touchstart, and one round trip per move on a
+		// slow CI runner can take longer than that.
+		const moves = Array.from( { length: STEPS }, ( _, i ) => session.send( 'Input.dispatchTouchEvent', {
+			type: 'touchMove',
+			touchPoints: [ { x: x + ( dx * ( i + 1 ) ) / STEPS, y } ],
+		} ) );
+		await Promise.all( [ ...moves, session.send( 'Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] } ) ] );
 	} finally {
 		await session.detach();
 	}
