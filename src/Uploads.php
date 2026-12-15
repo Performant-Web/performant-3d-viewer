@@ -1,6 +1,6 @@
 <?php
 /**
- * Lets users who can edit products upload GLB, glTF and STL files, checked by content.
+ * Lets users who can edit products (or, without WooCommerce, edit posts and upload files) upload GLB, glTF and STL files, checked by content.
  *
  * @package Performant\ThreeDViewer
  */
@@ -94,13 +94,34 @@ final class Uploads {
 	 * @return bool
 	 */
 	private static function user_may_upload( $user = null ) {
+		// Without WooCommerce nobody has edit_products, so the shortcode's users (editors and up) get it instead.
+		$default = class_exists( 'WooCommerce' ) ? 'edit_products' : 'upload_files';
+
 		/**
 		 * Filters the capability needed to upload GLB, glTF and STL files.
 		 *
-		 * @param string $capability Default 'edit_products' (WooCommerce's shop managers and administrators).
+		 * @param string $capability Default 'edit_products' (WooCommerce's shop managers and administrators);
+		 *                           'upload_files', together with 'edit_posts', when WooCommerce isn't active.
 		 */
-		$capability = (string) apply_filters( 'perf3d_upload_capability', 'edit_products' );
+		$capability = (string) apply_filters( 'perf3d_upload_capability', $default );
+		$needed     = 'upload_files' === $capability && 'upload_files' === $default ? array( $capability, 'edit_posts' ) : array( $capability );
 
+		foreach ( $needed as $cap ) {
+			if ( ! self::user_has( $user, $cap ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Whether the user has a capability.
+	 *
+	 * @param int|\WP_User|string|null $user       The user, or null for the current user.
+	 * @param string                   $capability The capability.
+	 * @return bool
+	 */
+	private static function user_has( $user, $capability ) {
 		if ( $user instanceof \WP_User || ( is_numeric( $user ) && (int) $user > 0 ) ) {
 			return user_can( $user instanceof \WP_User ? $user : (int) $user, $capability );
 		}

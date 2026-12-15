@@ -31,18 +31,29 @@ final class Plugin {
 		Uploads::register();
 		StlAttachments::register();
 		add_action( 'init', array( Shortcode::class, 'register' ) );
-		add_action( 'wp', array( Gallery::class, 'register' ) );
 		// Fires inside WooCommerce::init() on init, after this boot on plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 
-		if ( is_admin() ) {
-			Admin\ProductPanel::register();
+		// The product box and the gallery hook WooCommerce's own actions: without it, they have nothing to do.
+		// The shortcode works on any WordPress site (SPEC §6 F5).
+		if ( class_exists( 'WooCommerce' ) ) {
+			self::register_store();
 		}
 
 		/**
 		 * Fires once the plugin has booted.
 		 */
 		do_action( 'perf3d_loaded' );
+	}
+
+	/**
+	 * The parts that need WooCommerce: the gallery slides and the "3D models" box.
+	 */
+	private static function register_store(): void {
+		add_action( 'wp', array( Gallery::class, 'register' ) );
+		if ( is_admin() ) {
+			Admin\ProductPanel::register();
+		}
 	}
 
 	/**
