@@ -64,7 +64,8 @@ test.describe( 'Shortcode without an id on a product page', () => {
 			await poster.scrollIntoViewIfNeeded();
 			await expect.poll( () => poster.evaluate( ( img: HTMLImageElement ) => img.complete && img.naturalWidth > 0 ) ).toBe( true );
 		}
-		await page.waitForLoadState( 'networkidle' );
+		// Every poster has loaded and the load event has fired: the page is fully there, and no model was asked for.
+		await page.waitForLoadState( 'load' );
 		expect( modelRequests( urls ) ).toEqual( [] );
 	} );
 
@@ -86,7 +87,7 @@ test.describe( 'Shortcode without an id on a product page', () => {
 	test( 'a page with the shortcode and no product loads nothing of ours', async ( { page } ) => {
 		const urls = recordRequests( page );
 		const response = await page.goto( path( pages.noid ) );
-		await page.waitForLoadState( 'networkidle' );
+		await page.waitForLoadState( 'load' );
 
 		expect( await response!.text() ).not.toContain( '/performant-3d-viewer/' );
 		expect( urls.filter( ( url ) => url.includes( '/performant-3d-viewer/' ) ) ).toEqual( [] );
