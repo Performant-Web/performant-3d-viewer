@@ -35,6 +35,13 @@ Everything is served from your own site. Nothing is loaded from a CDN or any out
 
 WooCommerce is needed for the product gallery and the 3D models box; the shortcode works on any WordPress site.
 
+= Which themes and page builders work? =
+
+Tested on every release: Storefront, Twenty Twenty-Five and Astra.
+Checked by hand before each release: Oxygen and Elementor.
+If your theme or page builder shows its own product gallery instead of WooCommerce's, add the model with the `[performant_3d_viewer]` shortcode where you want it.
+Tell us about any theme where the model doesn't appear.
+
 = What happens when I delete the plugin? =
 
 Deleting the plugin removes which models are shown on which products. Your uploaded models and images stay in the media library. The GLB files the plugin made from your STL files are deleted too; the STL files stay.
@@ -54,3 +61,4 @@ Deleting the plugin removes which models are shown on which products. Your uploa
 * New: an uploaded STL file (binary or ASCII) is converted once to a GLB model beside it, light grey with a default material, for the viewer. The STL itself stays in the media library unchanged. Files over 2,000,000 triangles are not converted (filter `perf3d_stl_max_triangles`).
 * New: `[performant_3d_viewer]` without an ID shows the current product's models from its "3D models" box, so a page builder's single-product template (such as Oxygen's) can show them.
 * New: deleting the plugin removes which models are shown on which products, and the GLB files it made from STL files, on every site of a network. Your uploaded models, STL files and images stay in the media library.
+* Docs: a "Which themes and page builders work?" FAQ entry lists the themes tested on every release and the page builders checked by hand.
