@@ -172,7 +172,7 @@
 		if ( ! count || count === $slides.length ) {
 			return null;
 		}
-		var thumbs = $form.closest( '.product' ).find( '.flex-control-nav li' ).slice( 0, count ).get();
+		var thumbs = $form.closest( '.product' ).find( '.flex-control-nav' ).find( 'li' ).slice( 0, count ).get();
 		return { gallery: $gallery, models: $slides.slice( 0, count ), count: count, thumbs: thumbs };
 	}
 
@@ -256,8 +256,18 @@
 		}
 	}
 
-	// The loader is deferred, so WooCommerce's footer scripts have run and its forms start after this.
-	try {
-		wrapVariations();
-	} catch ( e ) {}
+	function tryWrapVariations() {
+		try {
+			wrapVariations();
+		} catch ( e ) {}
+	}
+
+	/*
+	 * WooCommerce's add-to-cart-variation.js is deferred too. In classic themes the gallery (and so this
+	 * loader) is enqueued before the form, so it runs after us. DOMContentLoaded comes after every deferred
+	 * script and before WooCommerce first checks its forms (100 ms after ready). Trying now as well covers a
+	 * loader added after DOMContentLoaded; wrapVariations() wraps only once.
+	 */
+	tryWrapVariations();
+	document.addEventListener( 'DOMContentLoaded', tryWrapVariations );
 }() );

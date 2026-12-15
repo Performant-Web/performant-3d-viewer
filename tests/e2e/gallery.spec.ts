@@ -29,6 +29,21 @@ const imageSources = ( page: Page ) =>
 
 const colour = ( page: Page ) => page.locator( 'form.variations_form select[name="attribute_colour"]' );
 
+type Slider = { animating: boolean };
+type WithJQuery = { jQuery?: ( selector: string ) => { data: ( key: string ) => Slider | undefined } };
+
+/**
+ * Slide `index` is showing and FlexSlider has finished moving there. FlexSlider ignores a move asked for
+ * while it animates, and WooCommerce slides 20 ms after a variation changes, so the next step waits.
+ */
+const settledOn = async ( page: Page, index: number ) => {
+	await expect( slides( page ).nth( index ) ).toHaveClass( /flex-active-slide/ );
+	await expect.poll( () => page.evaluate( () => {
+		const slider = ( window as unknown as WithJQuery ).jQuery?.( '.woocommerce-product-gallery' ).data( 'flexslider' );
+		return !! slider && ! slider.animating;
+	} ) ).toBe( true );
+};
+
 /** What the model slide shows, which choosing a variation must never change (#56). */
 const modelSlide = async ( page: Page ) => ( {
 	thumb: await slides( page ).first().getAttribute( 'data-thumb' ),
@@ -178,13 +193,14 @@ test.describe( 'Gallery', () => {
 
 				await colour( page ).selectOption( 'Red' );
 				await expect( thumbs( page ).nth( 1 ) ).toHaveAttribute( 'src', /perf3d-gallery-variation/ );
+				await settledOn( page, 1 );
 				await colour( page ).selectOption( 'Blue' );
-				await expect( slides( page ).nth( 2 ) ).toHaveClass( /flex-active-slide/ );
+				await settledOn( page, 2 );
 
 				await press( page.locator( 'form.variations_form .reset_variations' ), testInfo );
 				await expect( slides( page ).nth( 1 ).locator( 'img.wp-post-image' ) ).toHaveAttribute( 'src', first! );
 				await expect( thumbs( page ).nth( 1 ) ).toHaveAttribute( 'src', firstThumb! );
-				await expect( slides( page ).nth( 1 ) ).toHaveClass( /flex-active-slide/ );
+				await settledOn( page, 1 );
 				expect( await modelSlide( page ) ).toEqual( model );
 
 				await press( thumbs( page ).first(), testInfo );
