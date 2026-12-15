@@ -3,7 +3,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { testsCli } from '../utils/debug-log';
 import { installedThemes } from '../global-setup';
 import { press } from '../utils/press';
-import type { Page } from '@playwright/test';
+import type { Browser, Page, TestInfo } from '@playwright/test';
 
 // No cost to every page load for a feature on a few pages (§3 P2, P7; factory QUALITY §3 autoload.spec, #49).
 // The plugin keeps its data in product meta (SPEC §7), so after activation and the main flow no option of
@@ -109,6 +109,37 @@ function setShopperState(): { status: string; models: string } {
 	};
 }
 
+/** The shopper's flow on a fresh context: what it sees goes into notes as it goes, for a readable failure. */
+async function asShopper( browser: Browser, baseURL: string | undefined, testInfo: TestInfo, notes: string[] ): Promise< void > {
+	const { status, models } = setShopperState();
+	notes.push( `product ${ ids.product } ${ status }, models ${ models }` );
+	expect( status, 'the product' ).toBe( 'publish' );
+	expect( models, 'the product\'s models' ).toContain( '"id"' );
+	const context = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+	try {
+		const shopper = await context.newPage();
+		const seen = await watch( shopper );
+		const { pathname, search } = new URL( wp( `eval "echo get_permalink( ${ ids.product } );"` ) );
+		const response = await shopper.goto( pathname + search );
+		const slides = await shopper.locator( '.perf3d-slide' ).count();
+		notes.push( `page HTTP ${ response?.status() ?? 'none' } at ${ shopper.url() }, ${ slides } .perf3d-slide` );
+		expect( response?.status(), 'the product page' ).toBe( 200 );
+		expect( slides, 'the .perf3d-slide elements' ).toBeGreaterThan( 0 );
+		seen.requests.length = 0;
+		await press( shopper.locator( '.perf3d-slide' ).getByRole( 'button', { name: 'View in 3D' } ).first(), testInfo );
+		const viewer = shopper.locator( '.perf3d-slide model-viewer' ).first();
+		try {
+			await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
+		} catch ( error ) {
+			notes.push( `model not loaded: ${ await whyNotLoaded( shopper, seen ).catch( ( why: Error ) => `(no state: ${ why.message })` ) }` );
+			throw error;
+		}
+	} finally {
+		console.log( `Shopper: ${ notes.join( '\n' ) }` );
+		await context.close();
+	}
+}
+
 test.describe( 'Autoloaded options (QUALITY §3)', () => {
 	test.describe.configure( { mode: 'serial' } );
 
@@ -170,37 +201,15 @@ test.describe( 'Autoloaded options (QUALITY §3)', () => {
 			await expect( page.locator( '#message.updated' ).filter( { hasText: 'Product updated.' } ) ).toBeVisible();
 		} );
 
-		await test.step( 'as a shopper, open the product page and press "View in 3D"', async () => {
-			const { status, models } = setShopperState();
-			await test.step( `shopper state: product ${ ids.product } ${ status }, models ${ models }`, () => {
-				expect( status, 'the product' ).toBe( 'publish' );
-				expect( models, 'the product\'s models' ).toContain( '"id"' );
-			} );
-			const context = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
-			const shopper = await context.newPage();
-			const seen = await watch( shopper );
-			const { pathname, search } = new URL( wp( `eval "echo get_permalink( ${ ids.product } );"` ) );
-			const response = await shopper.goto( pathname + search );
-			const slides = await shopper.locator( '.perf3d-slide' ).count();
-			// P8: bin/check copies only the failing step's title into the CI job log, and the artifact isn't always
-			// reachable (#90), so what the shopper got is in this step's title, and the model's state in the next one's.
-			await test.step( `product page: HTTP ${ response?.status() ?? 'none' } at ${ shopper.url() }, ${ slides } .perf3d-slide`, () => {
-				expect( response?.status(), 'the product page' ).toBe( 200 );
-				expect( slides, 'the .perf3d-slide elements' ).toBeGreaterThan( 0 );
-			} );
-			seen.requests.length = 0;
-			await press( shopper.locator( '.perf3d-slide' ).getByRole( 'button', { name: 'View in 3D' } ).first(), testInfo );
-			const viewer = shopper.locator( '.perf3d-slide model-viewer' ).first();
-			try {
-				await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
-			} catch ( error ) {
-				const why = await whyNotLoaded( shopper, seen );
-				console.log( why );
-				await test.step( `model not loaded: ${ why.replace( /\s+/g, ' ' ) }`, () => {
-					throw error;
-				} );
+		// P8: bin/check copies only the failing top-level step's title into the CI job log, and the artifact isn't
+		// always reachable (#90), so when the shopper's flow fails, what it saw is in that step's title.
+		const notes: string[] = [];
+		const failure = await asShopper( browser, baseURL, testInfo, notes ).then( () => null, ( error: unknown ) => error );
+		const title = 'as a shopper, open the product page and press "View in 3D"';
+		await test.step( failure ? `${ title }: ${ notes.join( '; ' ).replace( /\s+/g, ' ' ) }` : title, () => {
+			if ( failure ) {
+				throw failure;
 			}
-			await context.close();
 		} );
 
 		const after = snapshot();
