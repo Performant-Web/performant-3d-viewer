@@ -4,7 +4,7 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 
 | Spec | Checks |
 | --- | --- |
-| `lifecycle.spec.ts` | activate → every screen → main flow → deactivate → uninstall with a clean `debug.log` and nothing left behind (QUALITY §3.1) |
+| `lifecycle.spec.ts` | activate → every screen → main flow → deactivate → uninstall with a clean `debug.log` and nothing left behind (QUALITY §3.1) (here: activate, upload a GLB and a poster over REST, add them in the "3D models" box, start the viewer logged out, deactivate, then `wp plugin uninstall --skip-delete`, which keeps the checkout; a test-only `tests/e2e/fixtures/lifecycle.php` scans options, post and user meta, network options, cron hooks, tables and uploads folders for `perf3d_`/`_perf3d_` on every site, and checks the GLB and poster attachments and their files are still there (SPEC §10). The plugin is activated again afterwards, #43) |
 | `no-nags.spec.ts` | no notices from us outside our own screens (here: no notice marked `data-perf3d-notice` or naming us on the Dashboard, Posts, Pages, Media, Plugins, Users, Settings, Tools, WooCommerce Home and Settings, Products, or a product's edit screen outside our box, #46) |
 | `menus.spec.ts` | only the menu entries SPEC §7 declares (here: none, so activating adds no admin menu link, admin-bar item or Dashboard widget, #46) |
 | `no-outbound.spec.ts` | no outbound requests: through activate, a GLB upload, the product panel, the gallery and shortcode viewers and deactivate, no HTTP request from our PHP files (a must-use log, `tests/e2e/fixtures/outbound-log.php`) and no browser request to a host the same pages don't request with the plugin inactive (#42). No consent: there is no telemetry (factory#339) |
