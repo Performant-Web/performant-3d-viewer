@@ -6,8 +6,12 @@ import { testsCli } from './utils/debug-log';
 // from a fixed camera, compared with the committed baselines in visual.spec.ts-snapshots/. A change to how a
 // model renders fails here. To accept one on purpose, regenerate the baselines in the dev image with
 // --update-snapshots and show the before and after images in the PR.
-const MODELS = [ 'Box', 'Box-draco', 'BoxTextured', 'BoxTextured-ktx2', 'MetalRoughSpheresNoTextures' ] as const;
+const MODELS = [ 'Box', 'Box-draco', 'BoxTextured', 'BoxTextured-gltf', 'BoxTextured-ktx2', 'MetalRoughSpheresNoTextures' ] as const;
 type Name = ( typeof MODELS )[ number ];
+
+// The baseline each model is compared with. BoxTextured-gltf is the same box as a self-contained .gltf (#84): it
+// must render exactly as the GLB does, so it shares that baseline rather than keeping its own.
+const BASELINE: Partial< Record< Name, Name > > = { 'BoxTextured-gltf': 'BoxTextured' };
 let pages: Record< Name, string >;
 
 // threshold: how far a pixel's colour may move before it counts as different. Playwright's default (0.2) lets a
@@ -109,7 +113,7 @@ test.describe( 'Visual regression', () => {
 	for ( const name of MODELS ) {
 		test( `${ name } renders as its baseline`, async ( { page } ) => {
 			const viewer = await openViewer( page, name );
-			await expect( viewer ).toHaveScreenshot( `${ name }.png`, SCREENSHOT );
+			await expect( viewer ).toHaveScreenshot( `${ BASELINE[ name ] ?? name }.png`, SCREENSHOT );
 		} );
 	}
 
