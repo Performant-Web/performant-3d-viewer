@@ -3,6 +3,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { clearDebugLog, ourLogLines, readDebugLog, testsCli } from '../utils/debug-log';
 import { installedThemes } from '../global-setup';
 import { press } from '../utils/press';
+import { cubeStl } from '../utils/stl';
 
 // A clean uninstall is a promise we test (§3 P7; factory QUALITY §3, §3.1; #43). Activate, our screen (the
 // "3D models" box, SPEC §7), the main flow, deactivate, uninstall: nothing of ours is left behind, the store's
@@ -17,12 +18,15 @@ const SLUG = 'performant-3d-viewer';
 const MODEL = 'perf3d-lifecycle-box';
 const POSTER = 'perf3d-lifecycle-poster';
 const IMAGE = 'perf3d-lifecycle-main';
+const STL = 'perf3d-e2e-lifecycle-cube';
 
 const wp = ( args: string ) => testsCli( `wp ${ args }` ).trim();
-const scan = ( ids: number[] ) => {
-	const out = testsCli( `wp eval-file ${ FIXTURES }/lifecycle.php scan ${ ids.join( ' ' ) }` );
-	return JSON.parse( out.slice( out.indexOf( '{' ) ) ) as Scan;
+const fixture = ( args: Array< number | string > ) => {
+	const out = testsCli( `wp eval-file ${ FIXTURES }/lifecycle.php ${ args.join( ' ' ) }` );
+	return JSON.parse( out.slice( out.indexOf( '{' ) ) );
 };
+// IDs are attachments that must stay; paths (relative to the uploads folder) are derived GLBs that must go.
+const scan = ( ids: number[], glbs: string[] = [] ) => fixture( [ 'scan', ...ids, ...glbs ] ) as Scan;
 
 let net = '';
 let previousTheme = '';
@@ -46,7 +50,7 @@ test.describe( 'Lifecycle: activate to uninstall (QUALITY §3.1)', () => {
 			wp( `post delete ${ product } --force` );
 			product = 0;
 		}
-		for ( const search of [ MODEL, POSTER, IMAGE ] ) {
+		for ( const search of [ MODEL, POSTER, IMAGE, STL ] ) {
 			const media = ( await requestUtils.rest( { path: '/wp/v2/media', params: { search } } ) ) as Array< { id: number } >;
 			for ( const { id } of media ) {
 				await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/media/${ id }`, params: { force: true } } );
@@ -74,6 +78,7 @@ test.describe( 'Lifecycle: activate to uninstall (QUALITY §3.1)', () => {
 		};
 		const png = Buffer.from( testsCli( 'base64 -w0 wp-admin/images/w-logo-blue.png' ).trim(), 'base64' );
 		const kept: number[] = [];
+		const glbs: string[] = [];
 
 		wp( `plugin deactivate ${ SLUG } ${ net }` );
 		clearDebugLog();
@@ -90,6 +95,16 @@ test.describe( 'Lifecycle: activate to uninstall (QUALITY §3.1)', () => {
 				wp( `eval '$p = new WC_Product_Simple(); $p->set_name( "perf3d e2e lifecycle" ); $p->set_status( "publish" ); $p->set_image_id( ${ image } ); echo $p->save();'` )
 			);
 			expect( product ).toBeGreaterThan( 0 );
+		} );
+
+		await test.step( 'upload an STL over REST; it is converted to a GLB beside it', async () => {
+			const stl = await upload( `${ STL }.stl`, 'model/stl', cubeStl() );
+			kept.push( stl );
+			// The check after uninstall is only worth something if there was a GLB to remove (SPEC §7, STL).
+			const derived = fixture( [ 'glb', stl ] ) as { glb: string | null; exists: boolean };
+			expect( derived.glb, 'the STL\'s perf3d_glb metadata' ).toMatch( /\.glb$/ );
+			expect( derived.exists, `the derived GLB ${ derived.glb } exists` ).toBe( true );
+			glbs.push( derived.glb! );
 		} );
 
 		await test.step( 'add the model and its poster in the "3D models" box, and update', async () => {
@@ -131,7 +146,7 @@ test.describe( 'Lifecycle: activate to uninstall (QUALITY §3.1)', () => {
 			wp( `plugin uninstall ${ SLUG } --skip-delete` );
 		} );
 
-		const result = scan( kept );
+		const result = scan( kept, glbs );
 		const report = JSON.stringify( result, null, 2 );
 		console.log( `After uninstall:\n${ report }` );
 		await testInfo.attach( 'lifecycle-scan.json', { body: report, contentType: 'application/json' } );
