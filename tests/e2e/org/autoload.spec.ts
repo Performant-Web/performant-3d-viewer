@@ -108,17 +108,11 @@ function pageState( page: Page, seen: Seen ): Promise< string > {
 	return whyNotLoaded( page, seen ).catch( ( problem: Error ) => `(no page state: ${ problem.message })` );
 }
 
-/** Whether the slide's <model-viewer> reports `loaded` within `timeout` ms; plain polling, so nothing fails a step. */
-async function modelLoaded( page: Page, timeout: number ): Promise< boolean > {
-	const end = Date.now() + timeout;
-	do {
-		const loaded = await page.evaluate( () => !! ( document.querySelector( '.perf3d-slide model-viewer' ) as ( Element & { loaded?: boolean } ) | null )?.loaded ).catch( () => false );
-		if ( loaded ) {
-			return true;
-		}
-		await new Promise( ( resolve ) => setTimeout( resolve, 500 ) );
-	} while ( Date.now() < end );
-	return false;
+/** Whether the slide's <model-viewer> reports `loaded` within `timeout` ms. A timeout is an answer, not an error. */
+function modelLoaded( page: Page, timeout: number ): Promise< boolean > {
+	return page
+		.waitForFunction( () => !! ( document.querySelector( '.perf3d-slide model-viewer' ) as ( Element & { loaded?: boolean } ) | null )?.loaded, null, { timeout } )
+		.then( () => true, () => false );
 }
 
 /** The state the shopper step needs, set again right before it, so it never depends on what ran before (#90). */
@@ -194,37 +188,26 @@ test.describe( 'Autoloaded options (QUALITY §3)', () => {
 		} );
 
 		await test.step( 'as a shopper, open the product page and press "View in 3D"', async () => {
+			// P8 (#90): bin/check prints Playwright's failure output into the CI job log, so each expect's
+			// message carries what the shopper got: the state, the page, and why the model didn't load.
 			const { status, models } = setShopperState();
-			await test.step( `shopper state: product ${ ids.product } ${ status }, models ${ models }`, () => {
-				expect( status, 'the product' ).toBe( 'publish' );
-				expect( models, 'the product\'s models' ).toContain( '"id"' );
-			} );
+			const state = `product ${ ids.product } ${ status }, models ${ models }`;
+			expect( status, `the product's status; ${ state }` ).toBe( 'publish' );
+			expect( models, `the product's models; ${ state }` ).toContain( '"id"' );
 			const context = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
 			const shopper = await context.newPage();
 			const seen = await watch( shopper );
 			const { pathname, search } = new URL( wp( `eval "echo get_permalink( ${ ids.product } );"` ) );
 			const response = await shopper.goto( pathname + search );
 			const slides = await shopper.locator( '.perf3d-slide' ).count();
-			// P8: bin/check copies only the failing step's title into the CI job log, and the artifact isn't always
-			// reachable (#90), so what the shopper got is in this step's title, and the model's state in the next one's.
-			await test.step( `product page: HTTP ${ response?.status() ?? 'none' } at ${ shopper.url() }, ${ slides } .perf3d-slide`, () => {
-				expect( response?.status(), 'the product page' ).toBe( 200 );
-				expect( slides, 'the .perf3d-slide elements' ).toBeGreaterThan( 0 );
-			} );
+			const landed = `HTTP ${ response?.status() ?? 'none' } at ${ shopper.url() }, ${ slides } .perf3d-slide`;
+			expect( response?.status(), `the product page; ${ landed }` ).toBe( 200 );
+			expect( slides, `the .perf3d-slide elements; ${ landed }` ).toBeGreaterThan( 0 );
 			seen.requests.length = 0;
-			// Playwright names the first step that fails, even when its error is caught (#110's run 49562470444), so
-			// the press runs in a step titled with the page's state, and the wait for `loaded` throws nothing.
-			await test.step( `press "View in 3D": ${ ( await pageState( shopper, seen ) ).replace( /\s+/g, ' ' ) }`, () =>
-				press( shopper.locator( '.perf3d-slide' ).getByRole( 'button', { name: 'View in 3D' } ).first(), testInfo )
-			);
+			await press( shopper.locator( '.perf3d-slide' ).getByRole( 'button', { name: 'View in 3D' } ).first(), testInfo );
 			const loaded = await modelLoaded( shopper, 30_000 );
-			const why = loaded ? '' : await pageState( shopper, seen );
-			if ( ! loaded ) {
-				console.log( `model not loaded: ${ why }` );
-			}
-			await test.step( loaded ? 'the model loaded' : `model not loaded: ${ why.replace( /\s+/g, ' ' ) }`, () => {
-				expect( loaded, 'the model-viewer\'s loaded property within 30 s' ).toBe( true );
-			} );
+			const why = loaded ? '' : `; ${ await pageState( shopper, seen ) }`;
+			expect( loaded, `the model-viewer's loaded property within 30 s${ why }` ).toBe( true );
 			await context.close();
 		} );
 
