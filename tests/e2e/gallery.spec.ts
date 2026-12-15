@@ -5,7 +5,7 @@ import { press } from './utils/press';
 
 // Model slides in WooCommerce's own product gallery (#6), in each SPEC §9 theme. global-setup.ts
 // installs the pinned Storefront and Astra (#38); Twenty Twenty-Five ships with WordPress.
-type Products = Record< 'model' | 'plain' | 'noimages', string >;
+type Products = Record< 'model' | 'plain' | 'noimages' | 'variable', string >;
 let products: Products;
 
 const THEMES = [ 'storefront', 'twentytwentyfive', 'astra' ];
@@ -26,6 +26,30 @@ const thumbs = ( page: Page ) => page.locator( '.woocommerce-product-gallery .fl
 const imageSources = ( page: Page ) =>
 	page.locator( '.woocommerce-product-gallery__wrapper > .woocommerce-product-gallery__image:not(.perf3d-slide) > a > img' )
 		.evaluateAll( ( images ) => images.map( ( image ) => image.getAttribute( 'src' ) ) );
+
+const colour = ( page: Page ) => page.locator( 'form.variations_form select[name="attribute_colour"]' );
+
+type Slider = { animating: boolean };
+type WithJQuery = { jQuery?: ( selector: string ) => { data: ( key: string ) => Slider | undefined } };
+
+/**
+ * Slide `index` is showing and FlexSlider has finished moving there. FlexSlider ignores a move asked for
+ * while it animates, and WooCommerce slides 20 ms after a variation changes, so the next step waits.
+ */
+const settledOn = async ( page: Page, index: number ) => {
+	await expect( slides( page ).nth( index ) ).toHaveClass( /flex-active-slide/ );
+	await expect.poll( () => page.evaluate( () => {
+		const slider = ( window as unknown as WithJQuery ).jQuery?.( '.woocommerce-product-gallery' ).data( 'flexslider' );
+		return !! slider && ! slider.animating;
+	} ) ).toBe( true );
+};
+
+/** What the model slide shows, which choosing a variation must never change (#56). */
+const modelSlide = async ( page: Page ) => ( {
+	thumb: await slides( page ).first().getAttribute( 'data-thumb' ),
+	poster: await slides( page ).first().locator( '.perf3d-viewer__poster' ).getAttribute( 'src' ),
+	nav: await thumbs( page ).first().getAttribute( 'src' ),
+} );
 
 // From the list of installed themes, not `wp theme is-installed`. That command answers only with
 // its exit status. On the stack site it once answered "installed" for a Storefront that wasn't
@@ -127,6 +151,63 @@ test.describe( 'Gallery', () => {
 				const width = page.viewportSize()!.width;
 				expect( box!.x + box!.width / 2 ).toBeGreaterThan( 0 );
 				expect( box!.x + box!.width / 2 ).toBeLessThan( width );
+			} );
+
+			test( 'a variable product with the model first: the variation\'s image shows in the main image, as without the plugin', async ( { page } ) => {
+				const net = wp( 'eval "echo is_multisite() ? \'--network\' : \'\';"' );
+				wp( `plugin deactivate performant-3d-viewer ${ net }` );
+				let without: Array< string | null >;
+				try {
+					await page.goto( path( products.variable ) );
+					await expect( thumbs( page ) ).toHaveCount( 2 );
+					await colour( page ).selectOption( 'Red' );
+					await expect( slides( page ).first().locator( 'img.wp-post-image' ) ).toHaveAttribute( 'src', /perf3d-gallery-variation/ );
+					without = await imageSources( page );
+				} finally {
+					wp( `plugin activate performant-3d-viewer ${ net }` );
+				}
+
+				await page.goto( path( products.variable ) );
+				await expect( thumbs( page ) ).toHaveCount( 3 );
+				await expect( slides( page ).first() ).toHaveClass( /perf3d-slide/ );
+				const model = await modelSlide( page );
+
+				await colour( page ).selectOption( 'Red' );
+				const main = slides( page ).nth( 1 );
+				await expect( main.locator( 'img.wp-post-image' ) ).toHaveAttribute( 'src', /perf3d-gallery-variation/ );
+				await expect( main ).toHaveAttribute( 'data-thumb', /perf3d-gallery-variation/ );
+				await expect( main.locator( 'a' ) ).toHaveAttribute( 'href', /perf3d-gallery-variation\.png$/ );
+				await expect( thumbs( page ).nth( 1 ) ).toHaveAttribute( 'src', /perf3d-gallery-variation/ );
+				await expect( main ).toHaveClass( /flex-active-slide/ );
+				expect( await modelSlide( page ) ).toEqual( model );
+				expect( without ).toHaveLength( 2 );
+				expect( await imageSources( page ) ).toEqual( without );
+			} );
+
+			test( 'a variable product with the model first: an image in the gallery slides to it, Clear restores, the model still loads', async ( { page }, testInfo ) => {
+				await page.goto( path( products.variable ) );
+				await expect( thumbs( page ) ).toHaveCount( 3 );
+				const model = await modelSlide( page );
+				const first = await slides( page ).nth( 1 ).locator( 'img.wp-post-image' ).getAttribute( 'src' );
+				const firstThumb = await thumbs( page ).nth( 1 ).getAttribute( 'src' );
+
+				await colour( page ).selectOption( 'Red' );
+				await expect( thumbs( page ).nth( 1 ) ).toHaveAttribute( 'src', /perf3d-gallery-variation/ );
+				await settledOn( page, 1 );
+				await colour( page ).selectOption( 'Blue' );
+				await settledOn( page, 2 );
+
+				await press( page.locator( 'form.variations_form .reset_variations' ), testInfo );
+				await expect( slides( page ).nth( 1 ).locator( 'img.wp-post-image' ) ).toHaveAttribute( 'src', first! );
+				await expect( thumbs( page ).nth( 1 ) ).toHaveAttribute( 'src', firstThumb! );
+				await settledOn( page, 1 );
+				expect( await modelSlide( page ) ).toEqual( model );
+
+				await press( thumbs( page ).first(), testInfo );
+				await expect( slides( page ).first() ).toHaveClass( /flex-active-slide/ );
+				await press( slides( page ).first().getByRole( 'button', { name: 'View in 3D' } ), testInfo );
+				const viewer = slides( page ).first().locator( 'model-viewer' );
+				await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
 			} );
 
 			test( 'without images the model follows WooCommerce\'s placeholder', async ( { page } ) => {

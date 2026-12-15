@@ -146,4 +146,128 @@
 			start( container );
 		}
 	} );
+
+	/*
+	 * Variable products whose gallery starts with a model slide (#56). WooCommerce's add-to-cart-variation.js
+	 * treats the first gallery slide and the first thumbnail as the main image's, so it would write the
+	 * variation's image onto our slide and slide back to it. We wrap its public jQuery functions (never its
+	 * file): while they run, the model slides in front hide their slide class and their thumbnails step out
+	 * of the list, so WooCommerce finds the main image and its thumbnail, as it does without the plugin.
+	 * Both are back before the call returns. Anything that goes wrong here leaves WooCommerce's own
+	 * behaviour as it was (SPEC §5.5).
+	 */
+	var hiding = false;
+
+	// The model slides in front of the main image, and their thumbnails, of the gallery this form belongs to.
+	function leadingModels( $, $form ) {
+		if ( ! $form.is( '.variations_form' ) ) {
+			return null;
+		}
+		var $gallery = $form.closest( '.product' ).find( '.images' );
+		var $slides = $gallery.find( '.woocommerce-product-gallery__image' );
+		var count = 0;
+		while ( count < $slides.length && $( $slides[ count ] ).hasClass( 'perf3d-slide' ) ) {
+			count++;
+		}
+		if ( ! count || count === $slides.length ) {
+			return null;
+		}
+		var thumbs = $form.closest( '.product' ).find( '.flex-control-nav' ).find( 'li' ).slice( 0, count ).get();
+		return { gallery: $gallery, models: $slides.slice( 0, count ), count: count, thumbs: thumbs };
+	}
+
+	// Take the thumbnails out of the list for a moment; returns the function that puts them back in place.
+	function setThumbsAside( thumbs ) {
+		var places = thumbs.map( function ( li ) {
+			return { li: li, parent: li.parentNode, next: li.nextSibling };
+		} );
+		places.forEach( function ( place ) {
+			place.parent.removeChild( place.li );
+		} );
+		return function () {
+			places.reverse().forEach( function ( place ) {
+				place.parent.insertBefore( place.li, place.next );
+			} );
+		};
+	}
+
+	function wrapImage( $, name ) {
+		var original = $.fn[ name ];
+		$.fn[ name ] = function () {
+			var found = null;
+			var restore = null;
+			try {
+				found = hiding ? null : leadingModels( $, this );
+				if ( found ) {
+					restore = setThumbsAside( found.thumbs );
+					found.models.removeClass( 'woocommerce-product-gallery__image' );
+					hiding = true;
+				}
+			} catch ( e ) {
+				found = null;
+			}
+			try {
+				return original.apply( this, arguments );
+			} finally {
+				if ( found ) {
+					found.models.addClass( 'woocommerce-product-gallery__image' );
+					hiding = false;
+				}
+				if ( restore ) {
+					restore();
+				}
+			}
+		};
+	}
+
+	// WooCommerce slides to position 0 when the image changes; the main image is after our slides.
+	function wrapSlideReset( $ ) {
+		var original = $.fn.wc_maybe_trigger_slide_position_reset;
+		$.fn.wc_maybe_trigger_slide_position_reset = function ( variation ) {
+			var found = null;
+			try {
+				found = leadingModels( $, this );
+			} catch ( e ) {}
+			if ( ! found || ! found.gallery.data( 'flexslider' ) ) {
+				return original.apply( this, arguments );
+			}
+			var image = variation && variation.image_id ? variation.image_id : '';
+			var changed = this.attr( 'current-image' ) !== image;
+			this.attr( 'current-image', image );
+			if ( changed ) {
+				found.gallery.flexslider( found.count );
+			}
+		};
+	}
+
+	function wrapVariations() {
+		var $ = window.jQuery;
+		if ( ! $ || ! $.fn || ! $.fn.wc_variations_image_update || $.fn.wc_variations_image_update.perf3d ) {
+			return;
+		}
+		if ( ! document.querySelector( '.variations_form' ) || ! document.querySelector( '.images .woocommerce-product-gallery__image.perf3d-slide' ) ) {
+			return;
+		}
+		wrapImage( $, 'wc_variations_image_update' );
+		wrapImage( $, 'wc_variations_image_reset' );
+		$.fn.wc_variations_image_update.perf3d = true;
+		if ( $.fn.wc_maybe_trigger_slide_position_reset ) {
+			wrapSlideReset( $ );
+		}
+	}
+
+	function tryWrapVariations() {
+		try {
+			wrapVariations();
+		} catch ( e ) {}
+	}
+
+	/*
+	 * WooCommerce's add-to-cart-variation.js is deferred too. In classic themes the gallery (and so this
+	 * loader) is enqueued before the form, so it runs after us. DOMContentLoaded comes after every deferred
+	 * script and before WooCommerce first checks its forms (100 ms after ready). Trying now as well covers a
+	 * loader added after DOMContentLoaded; wrapVariations() wraps only once.
+	 */
+	tryWrapVariations();
+	document.addEventListener( 'DOMContentLoaded', tryWrapVariations );
 }() );
