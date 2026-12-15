@@ -109,7 +109,7 @@ class UploadsTest extends WP_UnitTestCase {
 	}
 
 	public function test_users_without_the_capability_get_nothing() {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'author' ) ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 
 		$mimes = get_allowed_mime_types();
 		foreach ( array( 'glb', 'gltf', 'stl' ) as $ext ) {
@@ -131,8 +131,39 @@ class UploadsTest extends WP_UnitTestCase {
 		$this->assertArrayHasKey( 'glb', get_allowed_mime_types() );
 	}
 
+	public function test_without_woocommerce_editors_may_upload_and_subscribers_may_not() {
+		// The shortcode works on any site (#51): without WooCommerce, nobody has edit_products.
+		$this->assertFalse( class_exists( 'WooCommerce', false ) );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertArrayHasKey( 'glb', get_allowed_mime_types() );
+		$this->assertSame( 'glb', $this->check( self::glb(), 'model.glb' )['ext'] );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertArrayNotHasKey( 'glb', get_allowed_mime_types() );
+		$this->assertFalse( $this->check( self::glb(), 'model.glb' )['ext'] );
+	}
+
+	public function test_without_woocommerce_uploading_files_alone_is_not_enough() {
+		$user = self::factory()->user->create_and_get( array( 'role' => 'subscriber' ) );
+		$user->add_cap( 'upload_files' );
+		$this->assertArrayNotHasKey( 'glb', get_allowed_mime_types( $user ) );
+
+		$user->add_cap( 'edit_posts' );
+		$this->assertArrayHasKey( 'glb', get_allowed_mime_types( $user ) );
+	}
+
+	public function test_without_woocommerce_the_filter_still_decides() {
+		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$admin  = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		add_filter( 'perf3d_upload_capability', static fn() => 'manage_options' );
+
+		$this->assertArrayNotHasKey( 'glb', get_allowed_mime_types( $editor ) );
+		$this->assertArrayHasKey( 'glb', get_allowed_mime_types( $admin ) );
+	}
+
 	public function test_upload_mimes_respects_the_user_argument() {
-		$without = self::factory()->user->create( array( 'role' => 'author' ) );
+		$without = self::factory()->user->create( array( 'role' => 'subscriber' ) );
 		$this->assertArrayHasKey( 'stl', get_allowed_mime_types() );
 		$this->assertArrayNotHasKey( 'stl', get_allowed_mime_types( $without ) );
 	}
