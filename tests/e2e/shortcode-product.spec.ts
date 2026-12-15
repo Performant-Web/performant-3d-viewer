@@ -1,0 +1,94 @@
+import { test, expect, type Page } from '@wordpress/e2e-test-utils-playwright';
+import { testsCli } from './utils/debug-log';
+import { press } from './utils/press';
+
+// `[performant_3d_viewer]` without an id on a single product page shows that product's models from the
+// "3D models" box (#67), so a builder's shared product template (Oxygen) can show them. The fixture's
+// shortcodes carry the class `perf3d-e2e-shortcode`, which tells them apart from the gallery's own slides.
+type Pages = Record< 'product' | 'noid', string >;
+let pages: Pages;
+let comingSoon = '';
+
+const wp = ( args: string ) => testsCli( `wp ${ args }` ).trim();
+const fixture = ( action: 'setup' | 'teardown' ) =>
+	testsCli( `wp eval-file wp-content/plugins/performant-3d-viewer/tests/e2e/fixtures/viewer.php ${ action }` );
+
+const path = ( url: string ) => {
+	const { pathname, search } = new URL( url );
+	return pathname + search;
+};
+
+/** Every http(s) URL the page requests from now on. */
+function recordRequests( page: Page ): string[] {
+	const urls: string[] = [];
+	page.on( 'request', ( request ) => {
+		if ( /^https?:/.test( request.url() ) ) {
+			urls.push( request.url() );
+		}
+	} );
+	return urls;
+}
+
+const modelRequests = ( urls: string[] ) =>
+	urls.filter( ( url ) => url.includes( 'model-viewer.min.js' ) || /\.(glb|gltf)(\?|$)/.test( url ) );
+
+test.describe( 'Shortcode without an id on a product page', () => {
+	// As a shopper sees it: logged out.
+	test.use( { storageState: { cookies: [], origins: [] } } );
+
+	test.beforeAll( () => {
+		// The shopper sees the store, not WooCommerce's "coming soon" page (as gallery.php does).
+		comingSoon = wp( 'eval "echo get_option( \'woocommerce_coming_soon\', \'no\' );"' );
+		wp( 'option update woocommerce_coming_soon no' );
+		const out = fixture( 'setup' );
+		pages = JSON.parse( out.slice( out.indexOf( '{' ) ) );
+	} );
+
+	test.afterAll( () => {
+		fixture( 'teardown' );
+		wp( `option update woocommerce_coming_soon ${ comingSoon || 'no' }` );
+	} );
+
+	test( "shows both of the product's models with their posters, and loads nothing until asked", async ( { page } ) => {
+		expect( pages.product, 'the fixture needs WooCommerce' ).toBeTruthy();
+		const urls = recordRequests( page );
+		await page.goto( path( pages.product ) );
+
+		const viewers = page.locator( '.perf3d-e2e-shortcode' );
+		await expect( viewers ).toHaveCount( 2 );
+		await expect( viewers.nth( 0 ) ).toHaveAttribute( 'data-perf3d-src', /perf3d-e2e-box(-\d+)?\.glb$/ );
+		await expect( viewers.nth( 1 ) ).toHaveAttribute( 'data-perf3d-src', /perf3d-e2e-box(-\d+)?\.gltf$/ );
+		for ( const viewer of await viewers.all() ) {
+			const poster = viewer.locator( 'img.perf3d-viewer__poster' );
+			await expect( poster ).toHaveAttribute( 'src', /perf3d-e2e-poster/ );
+			await poster.scrollIntoViewIfNeeded();
+			await expect.poll( () => poster.evaluate( ( img: HTMLImageElement ) => img.complete && img.naturalWidth > 0 ) ).toBe( true );
+		}
+		await page.waitForLoadState( 'networkidle' );
+		expect( modelRequests( urls ) ).toEqual( [] );
+	} );
+
+	test( '"View in 3D" on the second loads that model', async ( { page }, testInfo ) => {
+		const urls = recordRequests( page );
+		await page.goto( path( pages.product ) );
+		const second = page.locator( '.perf3d-e2e-shortcode' ).nth( 1 );
+
+		await press( second.getByRole( 'button', { name: 'View in 3D' } ), testInfo );
+
+		const viewer = second.locator( 'model-viewer' );
+		await expect( viewer ).toHaveCount( 1 );
+		await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
+		await expect( page.locator( '.perf3d-e2e-shortcode' ).nth( 0 ).locator( 'model-viewer' ) ).toHaveCount( 0 );
+		expect( urls.some( ( url ) => /perf3d-e2e-box(-\d+)?\.gltf(\?|$)/.test( url ) ) ).toBe( true );
+		expect( urls.filter( ( url ) => /\.glb(\?|$)/.test( url ) ) ).toEqual( [] );
+	} );
+
+	test( 'a page with the shortcode and no product loads nothing of ours', async ( { page } ) => {
+		const urls = recordRequests( page );
+		const response = await page.goto( path( pages.noid ) );
+		await page.waitForLoadState( 'networkidle' );
+
+		expect( await response!.text() ).not.toContain( '/performant-3d-viewer/' );
+		expect( urls.filter( ( url ) => url.includes( '/performant-3d-viewer/' ) ) ).toEqual( [] );
+	} );
+} );
