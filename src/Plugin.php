@@ -33,6 +33,10 @@ final class Plugin {
 		add_action( 'init', array( Shortcode::class, 'register' ) );
 		// Fires inside WooCommerce::init() on init, after this boot on plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
+		// Copy diagnostics (CORE C8): our facts in Site Health → Info, with or without WooCommerce.
+		if ( is_admin() ) {
+			Admin\SiteHealth::register();
+		}
 
 		// The product box and the gallery hook WooCommerce's own actions: without it, they have nothing to do.
 		// The shortcode works on any WordPress site (SPEC §6 F5).
