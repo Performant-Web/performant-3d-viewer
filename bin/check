@@ -175,12 +175,12 @@ check_phpstan() { # check_phpstan [FILE...]
 check_eslint() { # check_eslint [FILE...]: none means assets/js and blocks
 	local files="$*" what="assets/js and blocks" n first
 	[ $# -gt 0 ] && what="$# file(s)"
-	step eslint eslint.log "node_modules/.bin/eslint --format unix ${files:-assets/js blocks}"
-	n=$(grep -cE '^[^ ]+:[0-9]+:[0-9]+: ' "$LOGS/eslint.log" || true)
+	step eslint eslint.log "node_modules/.bin/eslint --format compact ${files:-assets/js blocks}"
+	n=$(grep -cE ": line [0-9]+, col [0-9]+, (Error|Warning) - " "$LOGS/eslint.log" || true)
 	if [ "$STATUS" = 0 ]; then
 		report PASS ESLint "$what" "$SECS"
 	else
-		first="$(grep -m1 -E '^[^ ]+:[0-9]+:[0-9]+: ' "$LOGS/eslint.log" || tail -n1 "$LOGS/eslint.log")"
+		first="$(grep -m1 -E ": line [0-9]+, col [0-9]+, (Error|Warning) - " "$LOGS/eslint.log" || tail -n1 "$LOGS/eslint.log")"
 		report FAIL ESLint "$what, $n problem(s); first: ${first:0:110}" "$SECS"
 	fi
 }
