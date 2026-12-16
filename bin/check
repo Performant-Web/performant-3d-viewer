@@ -178,6 +178,7 @@ check_eslint() { # check_eslint [FILE...]: none means assets/js and blocks
 	# ESLint 9's core formatter is stylish only: a file's path on its own line, its problems indented under it.
 	step eslint eslint.log "node_modules/.bin/eslint ${files:-assets/js blocks}"
 	n=$(grep -cE '^ +[0-9]+:[0-9]+ +(error|warning) ' "$LOGS/eslint.log" || true)
+	cat "$LOGS/eslint.log" | head -150 >&2 # TEMP-DEBUG
 	if [ "$STATUS" = 0 ]; then
 		report PASS ESLint "$what" "$SECS"
 	else

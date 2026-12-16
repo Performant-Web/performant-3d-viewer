@@ -26,6 +26,7 @@ export default [
 				document: 'readonly',
 				getComputedStyle: 'readonly',
 				jQuery: 'readonly',
+				Option: 'readonly',
 				location: 'readonly',
 				screen: 'readonly',
 				window: 'readonly',
