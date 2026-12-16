@@ -172,6 +172,22 @@ check_phpstan() { # check_phpstan [FILE...]
 	fi
 }
 
+check_eslint() { # check_eslint [FILE...]: none means assets/js and blocks
+	local files="$*" what="assets/js and blocks" n first
+	[ $# -gt 0 ] && what="$# file(s)"
+	# ESLint 9's core formatter is stylish only: a file's path on its own line, its problems indented under it.
+	step eslint eslint.log "node_modules/.bin/eslint ${files:-assets/js blocks}"
+	n=$(grep -cE '^ +[0-9]+:[0-9]+ +(error|warning) ' "$LOGS/eslint.log" || true)
+	cat "$LOGS/eslint.log" | head -150 >&2 # TEMP-DEBUG
+	if [ "$STATUS" = 0 ]; then
+		report PASS ESLint "$what" "$SECS"
+	else
+		first="$(awk '/^[^ ]/ && !/^✖/ { file = $0 } /^ +[0-9]+:[0-9]+ +(error|warning) / { print file ": " $0; exit }' "$LOGS/eslint.log")"
+		[ -n "$first" ] || first="$(tail -n1 "$LOGS/eslint.log")"
+		report FAIL ESLint "$what, $n problem(s); first: ${first:0:110}" "$SECS"
+	fi
+}
+
 # check_phpunit NAME LOG ENV [FILTER]
 check_phpunit() {
 	local name=$1 log=$2 env=$3 filter=${4:-} cmd counts first where
@@ -391,13 +407,14 @@ main() {
 	if [ "$MODE" = full ] || [ "$MODE" = gate ]; then
 		check_phpcs
 		check_phpstan
+		check_eslint
 		check_phpunit "PHPUnit" phpunit.log ""
 		check_phpunit "PHPUnit multisite" phpunit-multisite.log "WP_MULTISITE=1"
 		check_budget
 		check_plugin_check
 		if [ "$MODE" = gate ]; then check_e2e_changed; else check_e2e; fi
 	else
-		local -a changed php lintable analysable classes specs
+		local -a changed php lintable analysable classes specs js
 		mapfile -t changed < <(changed_files)
 		printf '%s\n' "${changed[@]}" >"$LOGS/changed-files.txt"
 		mapfile -t php < <(printf '%s\n' "${changed[@]}" | grep -E '\.php$' || true)
@@ -407,6 +424,9 @@ main() {
 
 		if [ ${#lintable[@]} -gt 0 ]; then check_phpcs "${lintable[@]}"; else skip PHPCS "no changed PHP files"; fi
 		if [ ${#analysable[@]} -gt 0 ]; then check_phpstan "${analysable[@]}"; else skip PHPStan "no changed files in its paths"; fi
+
+		mapfile -t js < <(printf '%s\n' "${changed[@]}" | grep -E '^(assets/js/[^/]+\.js|blocks/[^/]+/[^/]+\.js)$' || true)
+		if [ ${#js[@]} -gt 0 ]; then check_eslint "${js[@]}"; else skip ESLint "no changed JavaScript"; fi
 
 		if [ ${#php[@]} -eq 0 ]; then
 			skip PHPUnit "no changed PHP files"

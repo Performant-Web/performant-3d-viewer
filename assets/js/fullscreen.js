@@ -104,6 +104,8 @@
 	// Focus on something the new slide covers or hid (the model) moves to "Next", so it stays in the box.
 	function go( step ) {
 		show( step );
+		// Focus is read from the page on purpose: the stops and the tour's stage live in this same document.
+		// eslint-disable-next-line @wordpress/no-global-active-element -- see the comment above
 		var active = document.activeElement;
 		var covered = ! tour.stage.hidden && part( tour.container, 'model' ) === active;
 		if ( covered || ! active || ! tour.container.contains( active ) || active.offsetParent === null ) {
@@ -217,9 +219,9 @@
 		} );
 	}
 
-	function clear( el ) {
+	function clear( node ) {
 		Object.keys( PINS ).forEach( function ( name ) {
-			el.style.setProperty( name, PINS[ name ], 'important' );
+			node.style.setProperty( name, PINS[ name ], 'important' );
 		} );
 	}
 
@@ -228,11 +230,11 @@
 	// out the track would still hold the overlay off screen (#135).
 	function openOverlay( container ) {
 		saved = [];
-		for ( var el = container.parentElement; el && el !== root; el = el.parentElement ) {
-			if ( pins( window.getComputedStyle( el ) ) ) {
-				saved.push( [ el, el.style.cssText ] );
-				el.style.setProperty( 'transition', 'none', 'important' );
-				clear( el );
+		for ( var node = container.parentElement; node && node !== root; node = node.parentElement ) {
+			if ( pins( window.getComputedStyle( node ) ) ) {
+				saved.push( [ node, node.style.cssText ] );
+				node.style.setProperty( 'transition', 'none', 'important' );
+				clear( node );
 			}
 		}
 		// Inline and important: no theme's gallery rule, however specific, can move the box (Astra did, #135).
@@ -292,6 +294,7 @@
 		} );
 		var index = -1;
 		stops.forEach( function ( stop, i ) {
+			// eslint-disable-next-line @wordpress/no-global-active-element -- same document as the stops; see go()
 			if ( stop === document.activeElement || stop.contains( document.activeElement ) ) {
 				index = i;
 			}

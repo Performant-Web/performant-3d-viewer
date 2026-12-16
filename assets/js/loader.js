@@ -182,6 +182,8 @@
 		if ( ! viewer.hasAttribute( 'tabindex' ) ) {
 			viewer.setAttribute( 'tabindex', '-1' );
 		}
+		// The viewer and its focus are in this document, so the page's active element is the right one to read.
+		// eslint-disable-next-line @wordpress/no-global-active-element -- see the comment above
 		if ( document.activeElement !== viewer && ! viewer.contains( document.activeElement ) ) {
 			viewer.focus( { preventScroll: true } );
 		}
