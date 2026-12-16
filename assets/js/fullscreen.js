@@ -188,13 +188,15 @@
 	}
 
 	// An ancestor with a transform or filter (a gallery slider) would pin the fixed overlay to itself, not the
-	// viewport, so those are cleared while it's open and put back after.
+	// viewport, so those are cleared while it's open and put back after. Their transition goes too: FlexSlider's
+	// track has one, and while the transform eased out the track would still hold the overlay off screen (#135).
 	function openOverlay( container ) {
 		saved = [];
 		for ( var el = container.parentElement; el && el !== document.body; el = el.parentElement ) {
 			var style = window.getComputedStyle( el );
 			if ( style.transform !== 'none' || style.filter !== 'none' ) {
 				saved.push( [ el, el.style.cssText ] );
+				el.style.setProperty( 'transition', 'none', 'important' );
 				el.style.setProperty( 'transform', 'none', 'important' );
 				el.style.setProperty( 'filter', 'none', 'important' );
 			}
@@ -207,7 +209,11 @@
 
 	function closeOverlay() {
 		var container = current;
+		// Back without easing in from "none" (the slide would glide in), then with the element's own style.
 		saved.forEach( function ( item ) {
+			item[ 0 ].style.cssText = item[ 1 ];
+			item[ 0 ].style.setProperty( 'transition', 'none', 'important' );
+			void item[ 0 ].offsetWidth; // Apply the transform now, before the transition comes back.
 			item[ 0 ].style.cssText = item[ 1 ];
 		} );
 		saved = [];
