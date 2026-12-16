@@ -38,6 +38,9 @@ let comingSoon = '';
 let ids: Ids;
 // The STL uploaded in its flow, deleted in afterAll (with it, its GLB: SPEC §7, STL).
 let stlId = 0;
+// The page the block flow publishes, deleted in afterAll.
+let blockPostId = 0;
+let blockPage = '';
 let pages: { draco: string; product: string; edit: string };
 let siteHost = '';
 // Hosts other than the site's that the same pages request with the plugin inactive.
@@ -76,7 +79,7 @@ async function recordBaseline( browser: Browser, baseURL: string ) {
 		}
 		await context.close();
 	};
-	await visit( process.env.STORAGE_STATE_PATH, [ '/wp-admin/plugins.php', path( pages.edit ) ] );
+	await visit( process.env.STORAGE_STATE_PATH, [ '/wp-admin/plugins.php', path( pages.edit ), '/wp-admin/post-new.php?post_type=page' ] );
 	await visit( undefined, [ path( pages.product ), path( pages.draco ) ] );
 	baseline = new Set( urls.map( ( url ) => new URL( url ).hostname ) );
 }
@@ -121,6 +124,9 @@ test.describe( 'No outbound requests (QUALITY §3)', () => {
 		testsCli( `wp eval-file ${ FIXTURES }/viewer.php teardown` );
 		if ( stlId ) {
 			wp( `post delete ${ stlId } --force` );
+		}
+		if ( blockPostId ) {
+			wp( `post delete ${ blockPostId } --force` );
 		}
 		const media = ( await requestUtils.rest( { path: '/wp/v2/media', params: { search: MODEL } } ) ) as Array< { id: number } >;
 		for ( const { id } of media ) {
@@ -191,6 +197,38 @@ test.describe( 'No outbound requests (QUALITY §3)', () => {
 		await page.waitForLoadState( 'networkidle' );
 	} );
 
+	// The block flow (#18): the editor's block inserts the uploaded GLB and the poster, then publishes.
+	test( 'insert the "3D Viewer" block on a page, choose the model and poster, and publish', async ( { page, admin, editor } ) => {
+		const modal = page.locator( '.media-modal:visible' );
+		await admin.createNewPost( { postType: 'page', title: 'perf3d outbound block' } );
+		await editor.canvas.getByRole( 'textbox', { name: 'Add title' } ).focus();
+		await page.keyboard.press( 'End' );
+		await page.keyboard.press( 'Enter' );
+		await page.keyboard.type( '/3D Viewer' );
+		await expect( page.getByRole( 'option', { name: '3D Viewer' } ) ).toBeVisible();
+		await page.keyboard.press( 'Enter' );
+
+		const block = editor.canvas.locator( '[data-type="performant/viewer-3d"]' );
+		await block.getByRole( 'button', { name: 'Media Library' } ).click();
+		await modal.locator( `li.attachment[aria-label="${ MODEL }"]` ).click();
+		await modal.locator( '.media-button-select' ).click();
+		await expect( modal ).toBeHidden();
+
+		await editor.openDocumentSettingsSidebar();
+		const blockTab = page.getByRole( 'tab', { name: 'Block' } );
+		if ( await blockTab.count() ) {
+			await blockTab.click();
+		}
+		await page.getByRole( 'button', { name: 'Choose poster' } ).click();
+		await modal.locator( 'li.attachment[aria-label="perf3d-panel-poster"]' ).click();
+		await modal.locator( '.media-button-select' ).click();
+		await expect( modal ).toBeHidden();
+		await page.getByRole( 'textbox', { name: 'Alt text' } ).fill( 'A blue box' );
+
+		blockPostId = await editor.publishPost();
+		blockPage = `/?p=${ blockPostId }`;
+	} );
+
 	test.describe( 'as a shopper', () => {
 		test.use( { storageState: { cookies: [], origins: [] } } );
 
@@ -210,6 +248,11 @@ test.describe( 'No outbound requests (QUALITY §3)', () => {
 		test( 'a page with the shortcode for the Draco model', async ( { page }, testInfo ) => {
 			await page.goto( path( pages.draco ) );
 			await startViewer( page, '.perf3d-viewer', testInfo );
+		} );
+
+		test( 'the published block page: start the viewer', async ( { page }, testInfo ) => {
+			await page.goto( blockPage );
+			await startViewer( page, '.wp-block-performant-viewer-3d', testInfo );
 		} );
 	} );
 
