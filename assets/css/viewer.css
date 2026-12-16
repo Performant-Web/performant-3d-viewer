@@ -140,3 +140,68 @@ html.perf3d-overlay-open {
 .perf3d-slide .zoomImg {
 	display: none !important;
 }
+
+/* Full screen in a product gallery (#16): every slide in the same box, with "Previous" and "Next". */
+.perf3d-viewer.is-fullscreen .perf3d-viewer__controls {
+	display: flex;
+	z-index: 2;
+}
+
+.perf3d-viewer.is-failed .perf3d-viewer__reset,
+.perf3d-viewer--elsewhere > .perf3d-viewer__controls > .perf3d-viewer__reset,
+.perf3d-viewer__stage .perf3d-viewer__fullscreen {
+	display: none !important;
+}
+
+.perf3d-viewer--elsewhere > .perf3d-viewer__model {
+	visibility: hidden;
+}
+
+.perf3d-viewer__stage:not([hidden]) {
+	display: flex;
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	align-items: center;
+	justify-content: center;
+	background: #f2f2f2;
+}
+
+.perf3d-viewer__stage > .perf3d-viewer {
+	width: 100%;
+	height: 100%;
+	aspect-ratio: auto;
+}
+
+.perf3d-viewer__image {
+	display: block;
+	max-width: 100%;
+	max-height: 100%;
+	object-fit: contain;
+}
+
+.perf3d-viewer__nav {
+	display: flex;
+	position: absolute;
+	top: 0.5rem;
+	left: 0.5rem;
+	z-index: 2;
+	gap: 0.5rem;
+}
+
+.perf3d-viewer__nav button {
+	padding: 0.4em 0.9em;
+	border: 1px solid #1e1e1e;
+	border-radius: 2em;
+	background: #fff;
+	color: #1e1e1e;
+	font: inherit;
+	font-size: 0.875em;
+	line-height: 1.2;
+	cursor: pointer;
+}
+
+.perf3d-viewer__nav button:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
