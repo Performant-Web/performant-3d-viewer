@@ -4,7 +4,7 @@ import { testsCli } from './utils/debug-log';
 import { press } from './utils/press';
 
 // The viewer from the shortcode, end to end (#4): poster first, <model-viewer> from our own files on the first interaction.
-type Pages = Record< 'box' | 'draco' | 'ktx2' | 'missing' | 'plain', string >;
+type Pages = Record< 'box' | 'draco' | 'ktx2' | 'gltf' | 'missing' | 'plain', string >;
 let pages: Pages;
 
 const fixture = ( action: 'setup' | 'teardown' ) =>
@@ -81,6 +81,27 @@ test.describe( 'Viewer', () => {
 			expect( urls.filter( ( url ) => new URL( url ).origin !== origin ) ).toEqual( [] );
 		} );
 	}
+
+	// A self-contained .gltf (#84): buffers and texture are data URIs, so the model is one request to this site.
+	test( 'a .gltf shows its poster, and "View in 3D" loads it from this site only', async ( { page, baseURL }, testInfo ) => {
+		const urls = recordRequests( page );
+		const loader = page.waitForResponse( ( response ) => response.url().includes( '/assets/js/loader.js' ) );
+		await page.goto( path( pages.gltf ) ); // Waits for `load`: the deferred loader has run by then.
+		await ( await loader ).finished();
+		// The poster is lazy, so `load` may come before it: wait for the image itself, not for the network to go quiet.
+		const poster = page.locator( 'img.perf3d-viewer__poster' );
+		await expect( poster ).toBeVisible();
+		await expect.poll( () => poster.evaluate( ( img: HTMLImageElement ) => img.complete && img.naturalWidth > 0 ) ).toBe( true );
+		expect( urls.some( ( url ) => url.includes( '/performant-3d-viewer/assets/js/loader.js' ) ) ).toBe( true );
+		expect( urls.filter( ( url ) => url.includes( 'model-viewer.min.js' ) || /\.gltf(\?|$)/.test( url ) ) ).toEqual( [] );
+
+		await press( page.getByRole( 'button', { name: 'View in 3D' } ), testInfo );
+		await expectModelLoaded( page );
+
+		expect( urls.some( ( url ) => /perf3d-e2e-box(-\d+)?\.gltf(\?|$)/.test( url ) ) ).toBe( true );
+		const origin = new URL( baseURL! ).origin;
+		expect( urls.filter( ( url ) => new URL( url ).origin !== origin ) ).toEqual( [] );
+	} );
 
 	test( 'Tab reaches the button and Enter starts the viewer', async ( { page } ) => {
 		await page.goto( path( pages.box ) );

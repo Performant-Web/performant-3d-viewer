@@ -59,6 +59,11 @@ final class ProductModels {
 	 * @return list<Model> What was saved.
 	 */
 	public static function set( int $product_id, array $models ): array {
+		// Meta needs a real post; WordPress's own functions reject IDs below 1.
+		if ( $product_id < 1 ) {
+			return array();
+		}
+
 		$clean = array_slice( self::validate( $models ), 0, self::max( $product_id ) );
 
 		if ( array() === $clean ) {

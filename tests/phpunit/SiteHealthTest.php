@@ -1,0 +1,146 @@
+<?php
+/**
+ * Copy diagnostics: our facts in Site Health → Info (issue #54).
+ *
+ * @package Performant\ThreeDViewer
+ */
+
+namespace Performant\ThreeDViewer\Tests;
+
+use Performant\ThreeDViewer\Admin\SiteHealth;
+use Performant\ThreeDViewer\ProductModels;
+use WP_UnitTestCase;
+
+/**
+ * Covers Admin\SiteHealth.
+ */
+class SiteHealthTest extends WP_UnitTestCase {
+
+	public function tear_down() {
+		remove_all_filters( 'perf3d_max_models' );
+		remove_all_filters( 'perf3d_upload_capability' );
+		parent::tear_down();
+	}
+
+	private function product_with( string $file, string $mime, string $title = 'A product' ): int {
+		$product = self::factory()->post->create(
+			array(
+				'post_type'  => 'product',
+				'post_title' => $title,
+			)
+		);
+		$model   = self::factory()->attachment->create(
+			array(
+				'file'           => $file,
+				'post_mime_type' => $mime,
+				'post_parent'    => $product,
+			)
+		);
+		ProductModels::set(
+			$product,
+			array(
+				array(
+					'id'     => $model,
+					'poster' => 0,
+					'after'  => 0,
+				),
+			)
+		);
+		return $product;
+	}
+
+	/**
+	 * The section's fields, as Site Health gets them.
+	 *
+	 * @return array<string, array{label: string, value: mixed}>
+	 */
+	private function fields(): array {
+		$info = SiteHealth::add_section( array( 'wp-core' => array() ) );
+		$this->assertArrayHasKey( 'wp-core', $info, 'Core\'s sections stay.' );
+		$this->assertArrayHasKey( SiteHealth::SECTION, $info );
+		$this->assertSame( 'Performant 3D Viewer', $info[ SiteHealth::SECTION ]['label'] );
+		return $info[ SiteHealth::SECTION ]['fields'];
+	}
+
+	public function test_the_section_has_every_field() {
+		$fields = $this->fields();
+		foreach ( array( 'version', 'model_viewer', 'woocommerce', 'hpos', 'products', 'glb', 'gltf', 'stl', 'theme', 'gallery_slider', 'gallery_lightbox', 'site' ) as $key ) {
+			$this->assertArrayHasKey( $key, $fields, "The {$key} field is missing." );
+			$this->assertNotSame( '', (string) $fields[ $key ]['label'] );
+		}
+		$this->assertSame( PERF3D_VERSION, $fields['version']['value'] );
+		$this->assertStringContainsString( '4.4.0', (string) $fields['model_viewer']['value'] );
+		$this->assertSame( wp_get_theme()->get( 'Name' ), $fields['theme']['value'] );
+	}
+
+	public function test_counts_products_with_models_and_models_per_format() {
+		$this->product_with( 'chair.glb', 'model/gltf-binary' );
+		$this->product_with( 'bracket.stl', 'model/stl' );
+
+		$fields = $this->fields();
+		$this->assertSame( '2', $fields['products']['value'] );
+		$this->assertSame( '1', $fields['glb']['value'] );
+		$this->assertSame( '0', $fields['gltf']['value'] );
+		$this->assertSame( '1', $fields['stl']['value'] );
+	}
+
+	public function test_no_models_is_zero_not_an_error() {
+		$fields = $this->fields();
+		$this->assertSame( '0', $fields['products']['value'] );
+		$this->assertSame( '0', $fields['glb']['value'] );
+		$this->assertSame( '0', $fields['gltf']['value'] );
+		$this->assertSame( '0', $fields['stl']['value'] );
+	}
+
+	public function test_the_copied_text_says_0_not_undefined() {
+		require_once ABSPATH . 'wp-admin/includes/class-wp-debug-data.php';
+		$text = \WP_Debug_Data::format( SiteHealth::add_section( array() ), 'debug' );
+		$this->assertStringContainsString( "\nproducts: 0\n", $text );
+		$this->assertStringContainsString( "\nstl: 0\n", $text );
+		$this->assertStringNotContainsString( 'undefined', $text );
+	}
+
+	public function test_filtered_values_show_only_when_a_filter_changes_them() {
+		$fields = $this->fields();
+		$this->assertArrayNotHasKey( 'max_models', $fields );
+		$this->assertArrayNotHasKey( 'upload_capability', $fields );
+
+		add_filter( 'perf3d_max_models', static fn() => 3 );
+		add_filter( 'perf3d_upload_capability', static fn() => 'manage_options' );
+		$fields = $this->fields();
+		$this->assertSame( '3', $fields['max_models']['value'] );
+		$this->assertSame( 'manage_options', $fields['upload_capability']['value'] );
+	}
+
+	public function test_nothing_personal_only_the_home_scheme_and_host() {
+		update_option( 'home', 'https://shop.example.com/sub/dir' );
+		$this->product_with( 'secret-prototype.glb', 'model/gltf-binary', 'Secret Prototype Title' );
+
+		$fields = $this->fields();
+		$this->assertSame( 'https://shop.example.com', $fields['site']['value'] );
+		foreach ( $fields as $key => $field ) {
+			$value = (string) ( is_array( $field['value'] ) ? wp_json_encode( $field['value'] ) : $field['value'] );
+			$this->assertStringNotContainsString( 'Secret Prototype', $value, "{$key} holds a product title." );
+			$this->assertStringNotContainsString( 'secret-prototype', $value, "{$key} holds a file name." );
+			$this->assertStringNotContainsString( '/sub/dir', $value, "{$key} holds a URL path." );
+			if ( 'site' !== $key ) {
+				$this->assertStringNotContainsString( '://', $value, "{$key} holds a URL." );
+			}
+		}
+	}
+
+	public function test_registered_on_debug_information_in_the_admin_only() {
+		SiteHealth::register();
+		$this->assertSame( 10, has_filter( 'debug_information', array( SiteHealth::class, 'add_section' ) ) );
+		remove_filter( 'debug_information', array( SiteHealth::class, 'add_section' ) );
+	}
+
+	public function test_the_counts_run_only_when_the_section_is_built() {
+		global $wpdb;
+		$this->product_with( 'chair.glb', 'model/gltf-binary' );
+		$before = $wpdb->num_queries;
+		SiteHealth::register();
+		remove_filter( 'debug_information', array( SiteHealth::class, 'add_section' ) );
+		$this->assertSame( $before, $wpdb->num_queries, 'Registering the filter runs no query.' );
+	}
+}

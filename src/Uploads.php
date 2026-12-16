@@ -1,6 +1,6 @@
 <?php
 /**
- * Lets users who can edit products upload GLB, glTF and STL files, checked by content.
+ * Lets users who can edit products (or, without WooCommerce, edit posts and upload files) upload GLB, glTF and STL files, checked by content.
  *
  * @package Performant\ThreeDViewer
  */
@@ -88,19 +88,53 @@ final class Uploads {
 	}
 
 	/**
+	 * The capability needed when no filter changes it.
+	 */
+	public static function default_capability(): string {
+		// Without WooCommerce nobody has edit_products, so the shortcode's users (editors and up) get it instead.
+		return class_exists( 'WooCommerce' ) ? 'edit_products' : 'upload_files';
+	}
+
+	/**
+	 * The capability needed to upload our formats, after the perf3d_upload_capability filter.
+	 */
+	public static function capability(): string {
+		/**
+		 * Filters the capability needed to upload GLB, glTF and STL files.
+		 *
+		 * @param string $capability Default 'edit_products' (WooCommerce's shop managers and administrators);
+		 *                           'upload_files', together with 'edit_posts', when WooCommerce isn't active.
+		 */
+		return (string) apply_filters( 'perf3d_upload_capability', self::default_capability() );
+	}
+
+	/**
 	 * Whether the user may upload our formats.
 	 *
 	 * @param int|\WP_User|string|null $user The user, or null for the current user.
 	 * @return bool
 	 */
 	private static function user_may_upload( $user = null ) {
-		/**
-		 * Filters the capability needed to upload GLB, glTF and STL files.
-		 *
-		 * @param string $capability Default 'edit_products' (WooCommerce's shop managers and administrators).
-		 */
-		$capability = (string) apply_filters( 'perf3d_upload_capability', 'edit_products' );
+		$default    = self::default_capability();
+		$capability = self::capability();
+		$needed     = 'upload_files' === $capability && 'upload_files' === $default ? array( $capability, 'edit_posts' ) : array( $capability );
 
+		foreach ( $needed as $cap ) {
+			if ( ! self::user_has( $user, $cap ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Whether the user has a capability.
+	 *
+	 * @param int|\WP_User|string|null $user       The user, or null for the current user.
+	 * @param string                   $capability The capability.
+	 * @return bool
+	 */
+	private static function user_has( $user, $capability ) {
 		if ( $user instanceof \WP_User || ( is_numeric( $user ) && (int) $user > 0 ) ) {
 			return user_can( $user instanceof \WP_User ? $user : (int) $user, $capability );
 		}

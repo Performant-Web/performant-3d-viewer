@@ -37,7 +37,9 @@ Run steps 1 to 7 for each builder. Record each step as pass, fail (with what you
 
 - **Do:** Open the product with the builder's own single-product template, which shows WooCommerce's product images element: Oxygen's "Product Images", or Elementor Pro's "Product Images" widget.
 - **Expect:** The model slide appears between the two images. Its thumbnail shows the poster. Both store images are still there, in their order. Pressing "View in 3D" loads the model.
-- **If the builder replaces WooCommerce's gallery markup** and there is no model slide, record **"not supported, use the shortcode"** rather than fail. SPEC §7: "Theme and builder galleries that replace that markup get the block or shortcode".
+- **If the builder replaces WooCommerce's gallery markup** and there is no model slide, record **"gallery not supported"** rather than fail, and check the shortcode instead: add the builder's shortcode element (Oxygen "Shortcode", Elementor "Shortcode" widget) to the single-product template with `[performant_3d_viewer]` and no `id`, then view the product logged out.
+- **Expect (shortcode in the template):** the product's models show one under another, in the order of its "3D models" box, each with its own poster and a "View in 3D" button that loads that model. A product without models shows nothing from the shortcode, and its page source has no `/performant-3d-viewer/`.
+- **Use one or the other.** If the template has both the builder's gallery element with model slides and this shortcode, each model shows twice; that is the template's choice, not a failure.
 
 ### 3. Shortcode (SPEC §6 F5, §7 Shortcode and Viewer, §8)
 

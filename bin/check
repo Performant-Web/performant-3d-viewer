@@ -6,6 +6,10 @@
 #                        PHPCS and PHPStan on them, PHPUnit for the changed
 #                        classes (the whole suite when the mapping is unclear),
 #                        one Playwright spec if admin UI files changed
+#   bin/check --gate     what CI requires of a pull request before the plugin's
+#                        first release (factory DECISIONS row 111): everything
+#                        in --full, but only the Playwright specs changed
+#                        against the base; the whole suite runs nightly
 #   bin/check --full     everything: PHPUnit single site and multisite, the
 #                        query budget (wp profile), Plugin Check on the
 #                        distributable, every Playwright spec
@@ -14,7 +18,8 @@
 # Both end with the debug.log check: no notice, warning or deprecation from our
 # files, and no fatal error, written during the run. Prints one line per check
 # (at most 20 in all), keeps the full output in .check-logs/, and exits
-# non-zero if anything failed.
+# non-zero if anything failed. In CI it also prints the failing Playwright
+# assertions and retries a failed test once (e2e_ci_details).
 set -euo pipefail
 
 # TOOLS and ROOT as in bin/dev: DEV_ROOT checks another checkout with this
@@ -28,25 +33,27 @@ LOGS="${DEV_LOGS:-$ROOT/.check-logs}"
 PLUGIN=/var/www/html/wp-content/plugins/performant-3d-viewer
 DEBUG_LOG=/var/www/html/wp-content/debug.log
 # The spec bin/check --fast runs when admin UI files change.
-UI_SPEC=tests/e2e/events.spec.ts
+UI_SPEC=tests/e2e/product-panel.spec.ts
 
 MODE=fast
 BASE=origin/main
 FAILED=0
 SUMMARY=()
 
+DETAILS=()
 die() {
 	echo "bin/check: $*" >&2
 	exit 2
 }
 
 usage() {
-	sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+	sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--fast) MODE=fast ;;
+	--gate) MODE=gate ;;
 	--full) MODE=full ;;
 	--base)
 		[ $# -ge 2 ] || die "--base needs a git ref"
@@ -186,6 +193,26 @@ check_phpunit() {
 	fi
 }
 
+# In CI the job log is all the developer and the lead can read: their sandboxes
+# can't download the check-logs artifact, so a red run was resumed without the
+# assertion that failed (factory#328). There the failures are printed after the
+# summary, and a test that passed only on its retry is named in a warning, so
+# it gets a `flaky` issue instead of a red run. Locally: one line per check.
+# awk, not sed | head: a closed pipe under pipefail would end the script here.
+e2e_ci_details() {
+	[ -n "${CI:-}" ] || return 0
+	local log="$LOGS/playwright.log" flaky name
+	flaky="$(awk '/^ *[0-9]+ flaky/ { f = 1; next } /^ *[0-9]+ (passed|failed|skipped|interrupted|did not run)/ { f = 0 } f && /›/ { sub( /^ +/, "" ); print }' "$log" || true)"
+	if [ -n "$flaky" ]; then
+		while IFS= read -r name; do
+			DETAILS+=("::warning title=Flaky e2e test (passed on its retry)::$name")
+		done <<<"$flaky"
+	fi
+	if [ "$STATUS" != 0 ]; then
+		DETAILS+=("--- Playwright failures, from ${log#"$ROOT"/} (first 150 lines) ---" "$(awk '/^ *1\) / { f = 1 } f && n < 150 { print; n++ }' "$log" || true)")
+	fi
+}
+
 # check_e2e [SPEC...]: Playwright in the stack, as the web server user (Chrome's
 # sandbox won't run as root), with Playwright's Chromium and its sandbox on
 # (compose.yaml's seccomp profile lets it make its namespaces).
@@ -200,8 +227,9 @@ check_e2e() {
 	step playwright playwright.log "rm -rf /tmp/perfcron-e2e && mkdir -p /tmp/perfcron-e2e && chown www-data /tmp/perfcron-e2e &&
 		runuser -u www-data -- env HOME=/tmp/perfcron-e2e WP_ARTIFACTS_PATH=/tmp/perfcron-e2e \
 			WP_BASE_URL=\"\$(runuser -u www-data -- wp option get home)\" PERF3D_WP_ROOT=/var/www/html PERFCRON_BROWSER_CHANNEL=chromium \
-			node_modules/.bin/playwright test --reporter=list $specs"
+			node_modules/.bin/playwright test --reporter=list ${CI:+--retries=1} $specs"
 	counts="$(grep -E '^ *[0-9]+ (passed|failed|flaky|skipped)' "$LOGS/playwright.log" | sed 's/^ *//; s/ (.*//' | paste -sd, - | sed 's/,/, /g')"
+	e2e_ci_details
 	if [ "$STATUS" = 0 ]; then
 		report PASS Playwright "$what: ${counts:-done}" "$SECS"
 	else
@@ -216,8 +244,21 @@ check_e2e() {
 # load makes no more queries with the plugin active than without it. Measured
 # with `wp profile stage` (all stages' queries), twice each way after a warm-up
 # load, taking the lower count. Our plugin is re-activated however it ends.
+# Inactive is measured first, so both states follow a plugin toggle: on a fresh
+# site, loads before the first toggle make one more bootstrap query (likely an
+# option the first deactivation creates, wp_force_deactivated_plugins), which
+# counted against whichever state came first (PR #86: active 74, inactive 73;
+# 45 bootstrap queries each way once toggled).
+#
+# wp profile with WooCommerce needs more than WP-CLI's default 128 MB, so the
+# profile runs get BUDGET_MEMORY_LIMIT (default 512M) through php -d: the
+# image's WP-CLI is a phar, which ignores WP_CLI_PHP_ARGS. The site's own
+# WP_MEMORY_LIMIT is untouched. Query Monitor is skipped in both states: it's a
+# dev tool, not a store plugin. A profile that fails, prints no data row or
+# counts 0 queries fails the step: a real front-end load always makes queries.
 check_budget() {
-	local line
+	local line mem=${BUDGET_MEMORY_LIMIT:-512M} why
+	[[ "$mem" =~ ^[0-9]+[KMG]?$ ]] || die "BUDGET_MEMORY_LIMIT='$mem' isn't a PHP size like 512M"
 	# shellcheck disable=SC2016 # expands inside the stack
 	if ! in_stack 'runuser -u www-data -- wp help profile' >/dev/null 2>&1; then
 		skip Budget "wp profile isn't in this image yet"
@@ -227,21 +268,39 @@ check_budget() {
 	step budget budget.log 'set -e
 		w() { runuser -u www-data -- wp "$@"; }
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
-		queries() { w profile stage --fields=stage,query_count --format=csv | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
-		lower() { a=$(queries); b=$(queries); [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
+		nothing() { echo "measured nothing: $1" >&2; exit 3; }
+		queries() {
+			local csv n
+			csv=$(runuser -u www-data -- php -d memory_limit='"$mem"' "$(command -v wp)" profile stage \
+				--fields=stage,query_count --format=csv --skip-plugins=query-monitor) || nothing "wp profile exited non-zero"
+			echo "$csv" | awk -F, "NR > 1 { printf \"%s %s \", \$1, \$2 }" >/tmp/perf3d-budget-stages
+			n=$(printf "%s\n" "$csv" | awk -F, "NR > 1 && \$2 ~ /^[0-9]+\$/ { s += \$2; rows++ } END { if (rows) print s }")
+			[ -n "$n" ] || nothing "wp profile printed no data row"
+			[ "$n" -gt 0 ] || nothing "wp profile counted 0 queries"
+			echo "$n"
+		}
+		lower() { a=$(queries) || exit 3; b=$(queries) || exit 3; [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
 		trap "w plugin activate performant-3d-viewer $net --quiet" EXIT
-		queries >/dev/null
-		on=$(lower)
 		w plugin deactivate performant-3d-viewer $net --quiet
 		queries >/dev/null
-		off=$(lower)
+		off=$(lower) || exit 3
+		stages_off=$(cat /tmp/perf3d-budget-stages)
+		w plugin activate performant-3d-viewer $net --quiet
+		queries >/dev/null
+		on=$(lower) || exit 3
 		echo "front-end queries: active $on, inactive $off"
+		echo "stages: active $(cat /tmp/perf3d-budget-stages); inactive ${stages_off% }"
 		[ "$on" -le "$off" ]'
 	line="$(grep -m1 '^front-end queries:' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
 	if [ "$STATUS" = 0 ]; then
 		report PASS Budget "+0 queries on a front-end load (${line#front-end queries: })" "$SECS"
+	elif why="$(grep -m1 '^measured nothing: ' "$LOGS/budget.log")"; then
+		line="$(grep -m1 -E 'Allowed memory size|Fatal error' "$LOGS/budget.log" || grep -m1 -iE 'error' "$LOGS/budget.log" || echo "${why#measured nothing: }")"
+		report FAIL Budget "wp profile measured nothing: ${line:0:110}" "$SECS"
 	else
 		report FAIL Budget "SPEC §8, front-end +0 queries: ${line}" "$SECS"
+		# Which stage the extra queries are in: bootstrap, main_query or template.
+		SUMMARY+=("      $(grep -m1 '^stages: ' "$LOGS/budget.log" || true)")
 	fi
 }
 
@@ -304,6 +363,18 @@ check_debug_log() {
 	fi
 }
 
+# --gate: the specs this change adds or edits, and no others. The whole suite is
+# the nightly's (dev-nightly.yml) and the release gate's.
+check_e2e_changed() {
+	local -a specs
+	mapfile -t specs < <(changed_files | grep -E '^tests/e2e/.*\.spec\.ts$' || true)
+	if [ ${#specs[@]} -gt 0 ]; then
+		check_e2e "${specs[@]}"
+	else
+		skip Playwright "no spec changed against $BASE; the whole suite runs nightly"
+	fi
+}
+
 # --- Run -------------------------------------------------------------------------
 
 main() {
@@ -317,14 +388,14 @@ main() {
 	mkdir -p "$LOGS"
 	offset="$(debug_log_size)"
 
-	if [ "$MODE" = full ]; then
+	if [ "$MODE" = full ] || [ "$MODE" = gate ]; then
 		check_phpcs
 		check_phpstan
 		check_phpunit "PHPUnit" phpunit.log ""
 		check_phpunit "PHPUnit multisite" phpunit-multisite.log "WP_MULTISITE=1"
 		check_budget
 		check_plugin_check
-		check_e2e
+		if [ "$MODE" = gate ]; then check_e2e_changed; else check_e2e; fi
 	else
 		local -a changed php lintable analysable classes specs
 		mapfile -t changed < <(changed_files)
@@ -354,7 +425,7 @@ main() {
 		mapfile -t specs < <(printf '%s\n' "${changed[@]}" | grep -E '^tests/e2e/.*\.spec\.ts$' || true)
 		if [ ${#specs[@]} -gt 0 ]; then
 			check_e2e "${specs[0]}"
-		elif grep -qE '^(assets/|src/AdminScreens\.php$|tests/e2e/)' <<<"$(printf '%s\n' "${changed[@]}")"; then
+		elif grep -qE '^(assets/|src/Admin/|tests/e2e/)' <<<"$(printf '%s\n' "${changed[@]}")"; then
 			check_e2e "$UI_SPEC"
 		else
 			skip Playwright "no admin UI files changed"
@@ -365,6 +436,7 @@ main() {
 
 	echo "bin/check --$MODE: $([ "$FAILED" = 0 ] && echo PASS || echo FAIL) in $((SECONDS - start)) s (logs: ${LOGS#"$ROOT"/}/)"
 	printf '%s\n' "${SUMMARY[@]}"
+	[ ${#DETAILS[@]} -eq 0 ] || printf '%s\n' "${DETAILS[@]}"
 	exit "$FAILED"
 }
 

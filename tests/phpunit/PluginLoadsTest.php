@@ -27,6 +27,20 @@ class PluginLoadsTest extends WP_UnitTestCase {
 		$this->assertSame( $data['Version'], PERF3D_VERSION );
 	}
 
+	public function test_the_header_names_the_supported_woocommerce_versions() {
+		// SPEC §9, #63: WooCommerce current and one back, shown on the Plugins screen.
+		$data = get_file_data(
+			PERF3D_FILE,
+			array(
+				'requires' => 'WC requires at least',
+				'tested'   => 'WC tested up to',
+			)
+		);
+		$this->assertNotSame( '', $data['requires'] );
+		$this->assertNotSame( '', $data['tested'] );
+		$this->assertTrue( version_compare( $data['requires'], $data['tested'], '<' ) );
+	}
+
 	public function test_classes_autoload() {
 		$this->assertTrue( class_exists( Plugin::class ) );
 	}
@@ -58,6 +72,31 @@ class PluginLoadsTest extends WP_UnitTestCase {
 
 		remove_action( 'doing_it_wrong_run', $count );
 		$this->assertSame( 0, $logged );
+		$this->assertNull( error_get_last() );
+	}
+
+	public function test_without_woocommerce_boot_registers_the_shortcode_and_no_store_hooks() {
+		// #51: the shortcode works on any site; the gallery and the product box need WooCommerce.
+		$this->assertFalse( class_exists( 'WooCommerce', false ) );
+		set_current_screen( 'dashboard' ); // is_admin(), so the product box would register if it were allowed to.
+		remove_all_actions( 'init' );
+		remove_all_actions( 'wp' );
+		$booted = new \ReflectionProperty( Plugin::class, 'booted' );
+		$booted->setAccessible( true );
+		$booted->setValue( null, false );
+		error_clear_last();
+
+		try {
+			Plugin::boot();
+		} finally {
+			$booted->setValue( null, true );
+			set_current_screen( 'front' );
+		}
+
+		$this->assertSame( 10, has_action( 'init', array( \Performant\ThreeDViewer\Shortcode::class, 'register' ) ) );
+		$this->assertFalse( has_action( 'wp', array( \Performant\ThreeDViewer\Gallery::class, 'register' ) ) );
+		$this->assertFalse( has_action( 'woocommerce_process_product_meta', array( \Performant\ThreeDViewer\Admin\ProductPanel::class, 'save' ) ) );
+		$this->assertFalse( has_action( 'add_meta_boxes_product', array( \Performant\ThreeDViewer\Admin\ProductPanel::class, 'add_meta_box' ) ) );
 		$this->assertNull( error_get_last() );
 	}
 }

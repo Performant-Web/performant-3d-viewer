@@ -66,3 +66,26 @@ test.describe( 'WooCommerce HPOS', () => {
 		expect( lines ).toEqual( [] );
 	} );
 } );
+
+// Block checkout (STANDARDS §7.3, #63): the plugin never touches the cart or checkout, so WooCommerce must
+// list it as compatible with the cart and checkout blocks, and the Plugins screen must not warn about it.
+test.describe( 'WooCommerce cart and checkout blocks', () => {
+	test( 'WooCommerce lists the plugin as compatible with the cart and checkout blocks', () => {
+		const info = JSON.parse(
+			php( String.raw`echo wp_json_encode( Automattic\WooCommerce\Utilities\FeaturesUtil::get_compatible_plugins_for_feature( "cart_checkout_blocks" ) );` )
+		) as Record< 'compatible' | 'incompatible' | 'uncertain', string[] >;
+
+		expect( info.compatible ).toContain( PLUGIN );
+		expect( info.incompatible ).not.toContain( PLUGIN );
+		expect( info.uncertain ).not.toContain( PLUGIN );
+	} );
+
+	test( 'the Plugins screen names no incompatibility with the cart and checkout blocks', async ( { admin, page } ) => {
+		await admin.visitAdminPage( 'plugins.php' );
+		await expect( page.locator( `tr[data-plugin="${ PLUGIN }"]` ).first() ).toBeVisible();
+		await expect( page.locator( `tr[data-plugin="${ PLUGIN }"][data-plugin-row-type="feature-incomp-warn"]` ) ).toHaveCount( 0 );
+
+		await admin.visitAdminPage( 'plugins.php', 'plugin_status=incompatible_with_feature&feature_id=cart_checkout_blocks' );
+		await expect( page.locator( `tr[data-plugin="${ PLUGIN }"]` ) ).toHaveCount( 0 );
+	} );
+} );
