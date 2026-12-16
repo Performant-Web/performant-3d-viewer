@@ -119,16 +119,20 @@
 	background: #f2f2f2;
 }
 
-/* Full screen without the API (iPhone Safari): the box covers the viewport, on top of everything. */
+/*
+ * Full screen without the API (iPhone Safari): the box covers the viewport, on top of everything. Important,
+ * because a theme's gallery rules can be more specific than ours (Astra moved it 20 px in, #135).
+ */
 .perf3d-viewer.perf3d-viewer--overlay {
-	position: fixed;
-	inset: 0;
-	z-index: 2147483647;
-	width: 100%;
-	max-width: none;
-	height: 100vh;
-	height: 100dvh;
-	margin: 0;
+	position: fixed !important;
+	inset: 0 !important;
+	z-index: 2147483647 !important;
+	width: 100% !important;
+	max-width: none !important;
+	height: 100vh !important;
+	height: 100dvh !important;
+	margin: 0 !important;
+	transform: none !important;
 	aspect-ratio: auto;
 }
 

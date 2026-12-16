@@ -222,7 +222,7 @@
 	// out the track would still hold the overlay off screen (#135).
 	function openOverlay( container ) {
 		saved = [];
-		for ( var el = container.parentElement; el && el !== document.body; el = el.parentElement ) {
+		for ( var el = container.parentElement; el && el !== root; el = el.parentElement ) {
 			if ( pins( window.getComputedStyle( el ) ) ) {
 				saved.push( [ el, el.style.cssText ] );
 				el.style.setProperty( 'transition', 'none', 'important' );
