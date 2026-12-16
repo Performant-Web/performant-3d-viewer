@@ -81,7 +81,10 @@
 					icon: 'format-image',
 					labels: {
 						title: __( '3D Viewer', 'performant-3d-viewer' ),
-						instructions: __( 'Choose a 3D model', 'performant-3d-viewer' ),
+						instructions: [
+							__( 'Choose a 3D model', 'performant-3d-viewer' ),
+							__( 'In a product template, leave this empty to show each product’s 3D models.', 'performant-3d-viewer' ),
+						].join( ' ' ),
 					},
 					allowedTypes: MODEL_TYPES,
 					accept: '.glb,.gltf',

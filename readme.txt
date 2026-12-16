@@ -25,6 +25,8 @@ Developers can change the viewer's attributes with the `perf3d_viewer_attributes
 
 The "3D Viewer" block does the same in the block editor and in block themes: choose a GLB or glTF model from the media library, and optionally a poster image and alt text in the block's settings. The editor shows the poster as a preview; the 3D view is on the published page.
 
+In a block theme's Single Product template (Appearance → Editor → Templates → Single Product), leave the block without a model: each product page then shows that product's models from its "3D models" box.
+
 = Third-party libraries =
 
 Everything is served from your own site. Nothing is loaded from a CDN or any outside service.
@@ -109,3 +111,4 @@ The "3D models" box shows this instead of its add button when the product has as
 * New: a started viewer has "Full screen" and "Reset view" buttons. Full screen uses the browser's own full screen, and on iPhone a view that covers the screen. Escape leaves it. "Reset view" turns the model back to its starting view.
 * New: in the product gallery, full screen has "Previous" and "Next" buttons (and the arrow keys, and a swipe on an image) to go through all the product's images and models in gallery order without leaving full screen.
 * New: the "3D Viewer" block, the same viewer as the shortcode, for pages and block themes.
+* New: the "3D Viewer" block with no model chosen shows the current product's models on a single product page, so a block theme's Single Product template can show each product's models.

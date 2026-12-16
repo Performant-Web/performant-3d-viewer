@@ -7,6 +7,7 @@
 
 namespace Performant\ThreeDViewer\Tests;
 
+use Performant\ThreeDViewer\ProductModels;
 use Performant\ThreeDViewer\Viewer;
 use WP_Block_Type_Registry;
 use WP_UnitTestCase;
@@ -16,9 +17,28 @@ use WP_UnitTestCase;
  */
 class BlockTest extends WP_UnitTestCase {
 
+	/**
+	 * Whether this test registered the product post type, so tear_down leaves WooCommerce's alone.
+	 *
+	 * @var bool
+	 */
+	private bool $registered = false;
+
+	public function set_up() {
+		parent::set_up();
+		// WooCommerce isn't loaded in the unit suite: a bare `product` post type stands in (as ShortcodeTest).
+		if ( ! post_type_exists( 'product' ) ) {
+			register_post_type( 'product', array( 'public' => true ) );
+			$this->registered = true;
+		}
+	}
+
 	public function tear_down() {
 		wp_dequeue_script( Viewer::SCRIPT );
 		wp_dequeue_style( Viewer::STYLE );
+		if ( $this->registered ) {
+			unregister_post_type( 'product' );
+		}
 		parent::tear_down();
 	}
 
@@ -132,5 +152,86 @@ class BlockTest extends WP_UnitTestCase {
 			'an image' => array( 'image/jpeg', 'photo.jpg' ),
 			'an STL'   => array( 'model/stl', 'part.stl' ),
 		);
+	}
+
+	/**
+	 * A product whose "3D models" box holds the given models, without posters.
+	 *
+	 * @param int[] $models Model attachment IDs, in the box's order.
+	 */
+	private function product( array $models ): int {
+		$product = self::factory()->post->create( array( 'post_type' => 'product' ) );
+		$list    = array();
+		foreach ( $models as $model ) {
+			$list[] = array(
+				'id'     => $model,
+				'poster' => 0,
+				'after'  => 0,
+			);
+		}
+		if ( $list ) {
+			ProductModels::set( $product, $list );
+		}
+		return $product;
+	}
+
+	/**
+	 * Go to a post's page and set it up as the current post, as a template does.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	private function visit( int $post_id ): void {
+		$this->go_to( get_permalink( $post_id ) );
+		the_post();
+	}
+
+	private function assert_nothing_enqueued(): void {
+		$this->assertFalse( wp_script_is( Viewer::SCRIPT, 'enqueued' ) );
+		$this->assertFalse( wp_style_is( Viewer::STYLE, 'enqueued' ) );
+	}
+
+	public function test_no_model_on_a_product_with_two_models_prints_both_in_order_inside_one_wrapper() {
+		$first  = $this->attachment( 'model/gltf-binary', 'first-chair.glb' );
+		$second = $this->attachment( 'model/gltf+json', 'second-chair.gltf' );
+		$poster = self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/canola.jpg' );
+		$this->visit( $this->product( array( $first, $second ) ) );
+
+		$html = do_blocks( '<!-- wp:performant/viewer-3d {"posterId":' . $poster . ',"alt":"Ignored","align":"wide"} /-->' );
+
+		$this->assertStringStartsWith( '<div class="alignwide wp-block-performant-viewer-3d">', $html );
+		$this->assertSame( 1, substr_count( $html, 'wp-block-performant-viewer-3d' ) );
+		$this->assertSame( 2, substr_count( $html, '<div class="perf3d-viewer"' ) );
+		$this->assertMatchesRegularExpression( '/first-chair\.glb.*second-chair\.gltf/s', $html );
+		$this->assertSame( 2, substr_count( $html, 'perf3d-viewer__placeholder' ) );
+		$this->assertSame( 2, substr_count( $html, '&quot;alt&quot;:&quot;Oak chair&quot;' ) );
+		$this->assertStringNotContainsString( 'Ignored', $html );
+		$this->assertStringEndsWith( '</div></div>', trim( $html ) );
+		$this->assertTrue( wp_script_is( Viewer::SCRIPT, 'enqueued' ) );
+		$this->assertTrue( wp_style_is( Viewer::STYLE, 'enqueued' ) );
+	}
+
+	public function test_no_model_on_a_product_without_models_prints_nothing() {
+		$this->visit( $this->product( array() ) );
+
+		$this->assertSame( '', trim( $this->block( 0 ) ) );
+		$this->assert_nothing_enqueued();
+	}
+
+	public function test_no_model_on_a_page_prints_nothing() {
+		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		update_post_meta( $page, ProductModels::META_KEY, array( array( 'id' => $this->attachment( 'model/gltf-binary', 'chair.glb' ), 'poster' => 0, 'after' => 0 ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- one line of test data.
+		$this->visit( $page );
+
+		$this->assertSame( '', trim( $this->block( 0 ) ) );
+		$this->assert_nothing_enqueued();
+	}
+
+	public function test_a_chosen_model_on_a_product_page_prints_that_model_only() {
+		$chosen = $this->attachment( 'model/gltf-binary', 'chosen.glb' );
+		$this->visit( $this->product( array( $this->attachment( 'model/gltf-binary', 'box.glb' ) ) ) );
+
+		$html = $this->block( $chosen );
+
+		$this->assertSame( '<div class="wp-block-performant-viewer-3d">' . Viewer::render( $chosen ) . '</div>', $html );
 	}
 }
