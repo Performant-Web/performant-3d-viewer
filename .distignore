@@ -40,3 +40,4 @@ docker
 _factory/
 .env
 .env.*
+.wordpress-org
