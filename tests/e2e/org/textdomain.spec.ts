@@ -17,6 +17,15 @@ const CORE_PO = 'wp-content/languages/de_DE.po';
 const CORE_MO = 'wp-content/languages/de_DE.mo';
 const LOG = 'wp-content/debug.log';
 const TRANSLATED = 'In 3D ansehen';
+// The block (#18): its title comes from block.json, translated in PHP; its placeholder text comes from editor.js.
+const BLOCK_TITLE = '3D-Ansicht';
+const BLOCK_PROMPT = 'Waehle ein 3D-Modell';
+// msgid → test-only German, written into the .po: the plugin's own strings, and the block's two (block.json, editor.js).
+const TRANSLATIONS: [ string, string ][] = [
+	[ 'View in 3D', TRANSLATED ],
+	[ '3D Viewer', BLOCK_TITLE ],
+	[ 'Choose a 3D model', BLOCK_PROMPT ],
+];
 
 const json = < T >( out: string ): T => JSON.parse( out.slice( out.indexOf( '{' ) ) ) as T;
 const path = ( url: string ) => {
@@ -39,10 +48,11 @@ function german( on: boolean ): void {
 		testsCli(
 			`mkdir -p ${ LANGUAGES } && ` +
 				( stubCore ? `printf 'msgid ""\\nmsgstr "Content-Type: text/plain; charset=UTF-8\\\\n"\\n' > ${ CORE_PO } && wp i18n make-mo ${ CORE_PO } --quiet && rm -f ${ CORE_PO } && ` : '' ) +
-				`wp i18n make-pot wp-content/plugins/${ SLUG } ${ POT } --slug=${ SLUG } --domain=${ SLUG } --include=src,${ SLUG }.php --skip-js --skip-audit --quiet && ` +
-				`sed '/^msgid "View in 3D"$/{n;s/^msgstr ""$/msgstr "${ TRANSLATED }"/;}' ${ POT } > ${ PO } && ` +
-				`grep -q '^msgstr "${ TRANSLATED }"$' ${ PO } && ` +
-				`wp i18n make-mo ${ PO } --quiet && rm -f ${ PO } ${ POT } && test -s ${ LANGUAGES }/${ SLUG }-de_DE.mo`
+				`wp i18n make-pot wp-content/plugins/${ SLUG } ${ POT } --slug=${ SLUG } --domain=${ SLUG } --include=src,${ SLUG }.php,blocks --skip-audit --quiet && ` +
+				`sed ${ TRANSLATIONS.map( ( [ id, str ] ) => `-e '/^msgid "${ id }"$/{n;s/^msgstr ""$/msgstr "${ str }"/;}'` ).join( ' ' ) } ${ POT } > ${ PO } && ` +
+				`${ TRANSLATIONS.map( ( [ , str ] ) => `grep -q '^msgstr "${ str }"$' ${ PO }` ).join( ' && ' ) } && ` +
+				// The editor's script reads its strings from a JSON file named by the script's path (wp_set_script_translations).
+`wp i18n make-mo ${ PO } --quiet && wp i18n make-json ${ PO } ${ LANGUAGES } --quiet && rm -f ${ PO } ${ POT } && test -s ${ LANGUAGES }/${ SLUG }-de_DE.mo`
 		);
 		wp( 'option update WPLANG de_DE' );
 		expect( wp( 'eval "echo get_locale();"' ), 'the site language' ).toBe( 'de_DE' );
@@ -50,7 +60,7 @@ function german( on: boolean ): void {
 	}
 	// Back before the core file goes: WordPress refuses a language that isn't installed. English is no option.
 	wp( [ '', 'en_US' ].includes( previousLanguage ) ? 'option delete WPLANG' : `option update WPLANG ${ previousLanguage }` );
-	testsCli( `rm -f ${ LANGUAGES }/${ SLUG }-de_DE.* ${ POT }${ stubCore ? ` ${ CORE_MO }` : '' }` );
+	testsCli( `rm -f ${ LANGUAGES }/${ SLUG }-de_DE.* ${ LANGUAGES }/${ SLUG }-de_DE-*.json ${ POT }${ stubCore ? ` ${ CORE_MO }` : '' }` );
 }
 
 const logSize = () => Number( testsCli( `wc -c < ${ LOG } 2>/dev/null || echo 0` ).trim() ) || 0;
@@ -70,10 +80,17 @@ function ourLinesSince( offset: number ): string[] {
  * English a shopper or store owner would read, in a script's string literals: two words or more, or one
  * capitalised word. Comments and the 'use strict' directive are skipped; selectors, class names, events and
  * MIME types don't match. Regular expression literals aren't parsed: ours hold no quotes.
+ * With `skipTranslationCalls`, a literal that is the first argument of __(), _x(), _n() or _nx() passes:
+ * that text is translated (the block's scripts, #18, use @wordpress/i18n).
  */
-function englishLiterals( source: string ): string[] {
+function englishLiterals( source: string, { skipTranslationCalls = false } = {} ): string[] {
 	const found: string[] = [];
 	const prose = /[A-Za-z]{2,}[,.!?…]? [A-Za-z]{2,}|^[A-Z][a-z]{2,}/;
+	const translationCall = /(?<![\w$.])(?:__|_x|_nx?)\(\s*$/;
+	// A CSS value (a colour, a length with its unit) is not English: '1px solid #ddd' is a border.
+	const cssValue = /#[0-9a-f]{3,8}\b|\b\d+(?:\.\d+)?(?:px|em|rem|%)\b/i;
+	// The argument of querySelector() or querySelectorAll() is a CSS selector ('model-viewer, button'), not English.
+	const selectorCall = /\.querySelectorAll?\(\s*$/;
 	for ( let i = 0; i < source.length; i++ ) {
 		const two = source.slice( i, i + 2 );
 		if ( two === '//' ) {
@@ -87,7 +104,9 @@ function englishLiterals( source: string ): string[] {
 				end += source[ end ] === '\\' ? 2 : 1;
 			}
 			const literal = source.slice( i + 1, end );
-			if ( literal !== 'use strict' && prose.test( literal.replace( /\$\{[^}]*\}/g, ' ' ).trim() ) ) {
+			const translated = skipTranslationCalls && translationCall.test( source.slice( Math.max( 0, i - 24 ), i ) );
+			const selector = selectorCall.test( source.slice( Math.max( 0, i - 24 ), i ) );
+			if ( ! translated && ! selector && ! cssValue.test( literal ) && literal !== 'use strict' && prose.test( literal.replace( /\$\{[^}]*\}/g, ' ' ).trim() ) ) {
 				found.push( literal );
 			}
 			i = end;
@@ -102,6 +121,7 @@ test.describe( 'Translations load on time, in German (QUALITY §3)', () => {
 	let previousTheme = '';
 	let offset = 0;
 	let pages: { product: string; shortcode: string; edit: number };
+	let blockPage = '';
 
 	test.beforeAll( () => {
 		test.setTimeout( 120_000 );
@@ -115,6 +135,7 @@ test.describe( 'Translations load on time, in German (QUALITY §3)', () => {
 			shortcode: viewer.box,
 			edit: Number( wp( `eval "echo url_to_postid( '${ products.model }' );"` ) ),
 		};
+		blockPage = json< { block: string } >( testsCli( `wp eval-file ${ FIXTURES }/block.php setup` ) ).block;
 		// The main site's option, on multisite too: get_locale() reads it before the network's.
 		german( true );
 	} );
@@ -123,6 +144,7 @@ test.describe( 'Translations load on time, in German (QUALITY §3)', () => {
 		german( false );
 		testsCli( `wp eval-file ${ FIXTURES }/gallery.php teardown` );
 		testsCli( `wp eval-file ${ FIXTURES }/viewer.php teardown` );
+		testsCli( `wp eval-file ${ FIXTURES }/block.php teardown` );
 		if ( previousTheme && previousTheme !== 'twentytwentyfive' && installedThemes().includes( previousTheme ) ) {
 			wp( `theme activate ${ previousTheme }` );
 		}
@@ -149,6 +171,16 @@ test.describe( 'Translations load on time, in German (QUALITY §3)', () => {
 		await expect( page.locator( '#plupload-upload-ui, .media-upload-form' ).first() ).toBeVisible();
 	} );
 
+	test( 'the block editor: the inserter finds the block by its German title, and the placeholder is German', async ( { page, admin, editor } ) => {
+		await admin.createNewPost( { title: 'perf3d e2e block editor' } );
+		await page.getByRole( 'button', { name: 'block inserter' } ).first().click();
+		await page.getByRole( 'searchbox' ).fill( BLOCK_TITLE );
+		await page.getByRole( 'option', { name: BLOCK_TITLE } ).click();
+		const block = editor.canvas.locator( '[data-type="performant/viewer-3d"]' );
+		// Attached, not visible: CI found the German text in the placeholder, which this canvas doesn't show as visible.
+		await expect( block.getByText( BLOCK_PROMPT ) ).toBeAttached();
+	} );
+
 	test.describe( 'as a shopper', () => {
 		test.use( { storageState: { cookies: [], origins: [] } } );
 
@@ -165,6 +197,11 @@ test.describe( 'Translations load on time, in German (QUALITY §3)', () => {
 
 		test( 'a page with the shortcode', async ( { page } ) => {
 			await page.goto( path( pages.shortcode ) );
+			await expect( page.locator( '.perf3d-viewer' ).getByRole( 'button', { name: TRANSLATED } ) ).toBeVisible();
+		} );
+
+		test( 'a page with the block shows "View in 3D" in German', async ( { page } ) => {
+			await page.goto( path( blockPage ) );
 			await expect( page.locator( '.perf3d-viewer' ).getByRole( 'button', { name: TRANSLATED } ) ).toBeVisible();
 		} );
 	} );
@@ -192,7 +229,24 @@ test.describe( 'Every string our scripts show is translatable', () => {
 
 	// P6: the scan finds English in a literal, and passes over comments and code-like strings.
 	test( 'self-check: the scan finds English and passes over the rest', () => {
-		const sample = `// A comment, "not a string".\nconst a = 'Loading the model…'; const b = "Retry";\nconst c = '.perf3d-model__id'; const d = \`perf3d_models[\${ i }][id]\`; /* Some 'quoted text' */ const e = 'model/gltf-binary';`;
+		const sample = `// A comment, "not a string".\nconst a = 'Loading the model…'; const b = "Retry";\nconst c = '.perf3d-model__id'; const d = \`perf3d_models[\${ i }][id]\`; /* Some 'quoted text' */ const e = 'model/gltf-binary'; tour.querySelectorAll( 'model-viewer, button' );`;
 		expect( englishLiterals( sample ) ).toEqual( [ 'Loading the model…', 'Retry' ] );
+	} );
+
+	// The block's scripts (#18) go through @wordpress/i18n: a prose literal passes only as the first argument of a translation call.
+	test( 'blocks/ has no English outside a translation call: its words are translated in the editor', () => {
+		const scripts = fs
+			.readdirSync( 'blocks' )
+			.flatMap( ( dir ) => fs.readdirSync( `blocks/${ dir }` ).filter( ( file ) => file.endsWith( '.js' ) ).map( ( file ) => `blocks/${ dir }/${ file }` ) );
+		expect( scripts.length ).toBeGreaterThan( 0 );
+		const found = scripts.flatMap( ( file ) =>
+			englishLiterals( fs.readFileSync( file, 'utf8' ), { skipTranslationCalls: true } ).map( ( text ) => `${ file }: "${ text }"` )
+		);
+		expect( found ).toEqual( [] );
+	} );
+
+	test( 'self-check: the blocks scan finds an untranslated literal and passes a translation call', () => {
+		const sample = `const a = 'Loading the model…'; const b = __( 'Retry', 'performant-3d-viewer' ); const c = _x( 'Open', 'verb', 'performant-3d-viewer' );`;
+		expect( englishLiterals( sample, { skipTranslationCalls: true } ) ).toEqual( [ 'Loading the model…' ] );
 	} );
 } );
