@@ -10,8 +10,13 @@ export default [
 	...wordpress.configs[ 'recommended' ],
 	{
 		// Layout is ours, not Prettier's: the preset's formatting rules would reflow every file.
+		// The viewer's scripts are ES5 on purpose (no build step, older mobile browsers): var and
+		// the longhand object literals stay; empty catch blocks name nothing.
 		rules: {
 			'prettier/prettier': 'off',
+			'no-var': 'off',
+			'object-shorthand': 'off',
+			'no-unused-vars': [ 'error', { caughtErrors: 'none' } ],
 		},
 	},
 	{

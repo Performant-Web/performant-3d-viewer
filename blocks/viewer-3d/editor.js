@@ -1,6 +1,8 @@
 /**
  * Editor side of the performant/viewer-3d block. Plain JS on the wp.* globals: no build step (SPEC P10).
  * The editor shows a static preview only; it never loads <model-viewer>. The front end is render.php.
+ *
+ * @param {Object} wp The WordPress globals: wp.blocks, wp.element, wp.blockEditor, wp.components, wp.data, wp.i18n.
  */
 ( function ( wp ) {
 	const { registerBlockType } = wp.blocks;
@@ -13,7 +15,11 @@
 	// The formats the viewer shows: GLB and glTF from Formats::MIME_TYPES (STL waits for F6).
 	const MODEL_TYPES = [ 'model/gltf-binary', 'model/gltf+json' ];
 
-	/** The file name of an attachment, from its URL. */
+	/**
+	 * The file name of an attachment, from its URL.
+	 *
+	 * @param {Object} media The attachment, with its source_url.
+	 */
 	function fileName( media ) {
 		const url = media && media.source_url ? media.source_url : '';
 		return url ? decodeURIComponent( url.split( '/' ).pop().split( '?' )[ 0 ] ) : '';
