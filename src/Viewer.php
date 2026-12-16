@@ -52,13 +52,27 @@ final class Viewer {
 		$classes = trim( 'perf3d-viewer ' . implode( ' ', $extra ) );
 
 		return sprintf(
-			'<div class="%1$s" data-perf3d-src="%2$s" data-perf3d-attributes="%3$s">%4$s<button type="button" class="perf3d-viewer__start">%5$s</button><p class="perf3d-viewer__error" hidden>%6$s</p></div>',
+			'<div class="%1$s" data-perf3d-src="%2$s" data-perf3d-attributes="%3$s" %7$s>%4$s<button type="button" class="perf3d-viewer__start">%5$s</button><p class="perf3d-viewer__error" hidden>%6$s</p></div>',
 			esc_attr( $classes ),
 			esc_url( $url ),
 			esc_attr( (string) wp_json_encode( self::attributes( $model_id, $alt ) ) ),
 			'' !== $args['poster_html'] ? (string) $args['poster_html'] : self::poster( (int) $args['poster'], $alt ),
 			esc_html__( 'View in 3D', 'performant-3d-viewer' ),
-			esc_html__( '3D view unavailable', 'performant-3d-viewer' )
+			esc_html__( '3D view unavailable', 'performant-3d-viewer' ),
+			self::control_labels()
+		);
+	}
+
+	/**
+	 * The "Full screen", "Exit full screen" and "Reset view" labels, as data- attributes: the loader and
+	 * fullscreen.js make those buttons once the viewer starts, and the words are translated here (SPEC F3).
+	 */
+	private static function control_labels(): string {
+		return sprintf(
+			'data-perf3d-fullscreen="%1$s" data-perf3d-exit="%2$s" data-perf3d-reset="%3$s"',
+			esc_attr__( 'Full screen', 'performant-3d-viewer' ),
+			esc_attr__( 'Exit full screen', 'performant-3d-viewer' ),
+			esc_attr__( 'Reset view', 'performant-3d-viewer' )
 		);
 	}
 
