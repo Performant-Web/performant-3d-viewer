@@ -6,6 +6,7 @@
  * When anything fails the poster stays and a plain message shows (SPEC §5.5).
  */
 ( function () {
+	var unusedProbe = 1; // DELIBERATE: checks that FAIL ESLint fires; reverted in the next commit
 	'use strict';
 
 	var library = null;
