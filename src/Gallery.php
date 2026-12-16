@@ -183,7 +183,8 @@ final class Gallery {
 	}
 
 	/**
-	 * One model slide: the attributes FlexSlider reads for the thumbnail, around the viewer.
+	 * One model slide: the attributes FlexSlider reads for the thumbnail, around the viewer, and the words
+	 * of full screen's "Previous" and "Next" (fullscreen.js walks the gallery's slides with them, #16).
 	 *
 	 * @param int  $model_id  Model attachment ID.
 	 * @param int  $poster_id Poster attachment ID, or 0.
@@ -203,10 +204,12 @@ final class Gallery {
 			return '';
 		}
 		return sprintf(
-			'<div data-thumb="%1$s" data-thumb-alt="%2$s" class="woocommerce-product-gallery__image perf3d-slide">%3$s</div>',
+			'<div data-thumb="%1$s" data-thumb-alt="%2$s" class="woocommerce-product-gallery__image perf3d-slide" data-perf3d-previous="%4$s" data-perf3d-next="%5$s">%3$s</div>',
 			esc_url( $this->thumb_url( $poster_id ) ),
 			esc_attr( $alt ),
-			$viewer
+			$viewer,
+			esc_attr__( 'Previous', 'performant-3d-viewer' ),
+			esc_attr__( 'Next', 'performant-3d-viewer' )
 		);
 	}
 

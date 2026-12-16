@@ -103,3 +103,4 @@ The "3D models" box shows this instead of its add button when the product has as
 * Docs: a "Which themes and page builders work?" FAQ entry lists the themes tested on every release and the page builders checked by hand.
 * Docs: a troubleshooting FAQ with an entry for each message a store owner can meet ("3D view unavailable", a refused upload, an upload size limit, the models limit), its cause and fix, and an entry listing the developer filters.
 * New: a started viewer has "Full screen" and "Reset view" buttons. Full screen uses the browser's own full screen, and on iPhone a view that covers the screen. Escape leaves it. "Reset view" turns the model back to its starting view.
+* New: in the product gallery, full screen has "Previous" and "Next" buttons (and the arrow keys, and a swipe on an image) to go through all the product's images and models in gallery order without leaving full screen.

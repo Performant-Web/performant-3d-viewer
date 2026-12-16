@@ -181,7 +181,7 @@ class GalleryTest extends WP_UnitTestCase {
 
 		$full  = wp_get_attachment_image_src( $poster, 'full' );
 		$thumb = wp_get_attachment_image_src( $poster, 'woocommerce_gallery_thumbnail' );
-		$this->assertMatchesRegularExpression( '/<div data-thumb="' . preg_quote( esc_url( $thumb[0] ), '/' ) . '" data-thumb-alt="model-1" class="woocommerce-product-gallery__image perf3d-slide">/', $html );
+		$this->assertMatchesRegularExpression( '/<div data-thumb="' . preg_quote( esc_url( $thumb[0] ), '/' ) . '" data-thumb-alt="model-1" class="woocommerce-product-gallery__image perf3d-slide"/', $html );
 		$this->assertMatchesRegularExpression( '/<img[^>]*class="perf3d-viewer__poster"/', $html );
 		$this->assertMatchesRegularExpression( '/<img[^>]*data-large_image="' . preg_quote( esc_url( $full[0] ), '/' ) . '"/', $html );
 		$this->assertMatchesRegularExpression( '/<img[^>]*data-src="' . preg_quote( esc_url( $full[0] ), '/' ) . '"/', $html );
@@ -189,6 +189,15 @@ class GalleryTest extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '/<img[^>]*data-large_image_height="' . $full[2] . '"/', $html );
 		$this->assertStringContainsString( 'View in 3D', $html );
 		$this->assertTrue( wp_script_is( Viewer::SCRIPT, 'enqueued' ) );
+	}
+
+	public function test_a_model_slide_carries_the_words_of_full_screens_previous_and_next() {
+		$images = array( $this->image( 'a' ) );
+		Gallery::for_product( $this->product( $images, $this->one( $this->model( 'model-1' ), 0, 1 ) ) );
+
+		$html = $this->gallery( $images );
+
+		$this->assertMatchesRegularExpression( '/<div[^>]*perf3d-slide"[^>]*data-perf3d-previous="Previous" data-perf3d-next="Next"/', $html );
 	}
 
 	public function test_without_a_poster_the_slide_uses_the_bundled_placeholder_for_thumb_and_lightbox() {
