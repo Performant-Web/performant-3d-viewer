@@ -125,6 +125,14 @@ The "3D models" box shows this instead of its add button when the product has as
 * `perf3d_upload_capability`: the capability needed to upload GLB, glTF and STL files. Default `edit_products`, or `upload_files` (together with `edit_posts`) when WooCommerce isn't active.
 * `perf3d_stl_max_triangles`: the most triangles an STL file may have to be converted to a GLB model. Default 2,000,000.
 
+== Privacy ==
+
+Performant 3D Viewer sends nothing from your site: no tracking, no usage statistics, no cookies and no outside services. The 3D viewer and everything it loads are served from your own site.
+
+It stores, for each product, which 3D models are shown, their poster images and their places in the gallery. When you upload an STL file, it saves a GLB copy beside it in your uploads folder for the viewer. It stores nothing about your visitors or customers.
+
+Deleting the plugin removes which models are shown on which products and the GLB copies it made; your uploaded models and images stay in the media library.
+
 == Changelog ==
 
 = 0.1.0 =
@@ -150,3 +158,4 @@ The "3D models" box shows this instead of its add button when the product has as
 * New: the "3D Viewer" block, the same viewer as the shortcode, for pages and block themes.
 * New: the "3D Viewer" block with no model chosen shows the current product's models on a single product page, so a block theme's Single Product template can show each product's models.
 * Docs: the readme describes what the plugin does and never does, how to install it, and the screenshots.
+* Docs: a Privacy section in the readme says what the plugin stores and that nothing leaves your site.

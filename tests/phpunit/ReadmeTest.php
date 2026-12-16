@@ -76,6 +76,17 @@ class ReadmeTest extends WP_UnitTestCase {
 		$this->assertNotSame( '', trim( $this->section( 'Installation' ) ), 'readme.txt has no Installation section.' );
 	}
 
+	/**
+	 * WPORG.md "Before submitting" 4: a Privacy note, since the plugin stores data (#85, SPEC §10).
+	 */
+	public function test_the_privacy_section_says_what_is_stored_and_that_nothing_leaves() {
+		$privacy = $this->section( 'Privacy' );
+		$this->assertNotSame( '', trim( $privacy ), 'readme.txt has no "== Privacy ==" section.' );
+		foreach ( array( 'sends nothing from your site', 'GLB copy', 'nothing about your visitors or customers', 'stay in the media library' ) as $fact ) {
+			$this->assertStringContainsString( $fact, $privacy );
+		}
+	}
+
 	public function test_every_screenshot_has_one_caption() {
 		preg_match_all( '/^(\d+)\. \S.*$/m', $this->section( 'Screenshots' ), $captions );
 		$files = glob( PERF3D_DIR . '/.wordpress-org/screenshot-*.png' );
