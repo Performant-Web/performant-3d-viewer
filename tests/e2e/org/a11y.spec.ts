@@ -54,6 +54,11 @@ async function expectAccessible( page: Page, state: string ): Promise< void > {
 	expect( blocking.map( ( v ) => `${ v.id } (${ v.impact }): ${ v.help } at ${ v.nodes.map( ( n ) => JSON.stringify( n.target ) ).join( ', ' ) }` ), state ).toEqual( [] );
 }
 
+const fullScreen = ( page: Page ) => page.getByRole( 'button', { name: 'Full screen', exact: true } );
+
+/** True when our viewer (not the page) is the element in full screen. */
+const inFullScreen = ( page: Page ) => page.evaluate( () => !! document.fullscreenElement?.classList.contains( 'perf3d-viewer' ) );
+
 const loaded = ( page: Page, container: string ) =>
 	expect
 		.poll( () => page.locator( `${ container } model-viewer` ).evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } )
@@ -138,6 +143,8 @@ test.describe( 'axe-core: no serious or critical violation in what we print (QUA
 				await openSlide( page, products.model );
 				await page.locator( '.perf3d-slide' ).getByRole( 'button', { name: 'View in 3D' } ).click();
 				await loaded( page, '.perf3d-slide' );
+				await expect( fullScreen( page ) ).toBeVisible();
+				await expect( page.getByRole( 'button', { name: 'Reset view', exact: true } ) ).toBeVisible();
 				await expectAccessible( page, 'slide with the viewer loaded' );
 			} );
 
@@ -148,8 +155,37 @@ test.describe( 'axe-core: no serious or critical violation in what we print (QUA
 				await expectAccessible( page, 'slide with "3D view unavailable"' );
 			} );
 
-			test( 'full screen', () => {
-				test.skip( true, 'Full screen is #15, not on main yet: this state is scanned once it lands' );
+			test( 'the model slide in full screen, through the Fullscreen API', async ( { page } ) => {
+				await openSlide( page, products.model );
+				await page.locator( '.perf3d-slide' ).getByRole( 'button', { name: 'View in 3D' } ).click();
+				await loaded( page, '.perf3d-slide' );
+				await fullScreen( page ).click();
+				await expect.poll( () => inFullScreen( page ) ).toBe( true );
+				await expect( page.getByRole( 'button', { name: 'Previous', exact: true } ) ).toBeVisible();
+				await expect( page.getByRole( 'button', { name: 'Next', exact: true } ) ).toBeVisible();
+				await expectAccessible( page, 'slide in full screen' );
+				await page.keyboard.press( 'Escape' );
+			} );
+
+			test.describe( 'iPhone Safari overlay (no Fullscreen API)', () => {
+				test.use( { viewport: { width: 390, height: 844 } } );
+
+				test.beforeEach( async ( { page } ) => {
+					await page.addInitScript( () => {
+						delete ( Element.prototype as Partial< Element > ).requestFullscreen;
+						delete ( Element.prototype as { webkitRequestFullscreen?: unknown } ).webkitRequestFullscreen;
+					} );
+				} );
+
+				test( 'the model slide in the overlay', async ( { page } ) => {
+					await openSlide( page, products.model );
+					await page.locator( '.perf3d-slide' ).getByRole( 'button', { name: 'View in 3D' } ).click();
+					await loaded( page, '.perf3d-slide' );
+					await fullScreen( page ).click();
+					await expect( page.locator( '.perf3d-slide .perf3d-viewer' ) ).toHaveClass( /perf3d-viewer--overlay/ );
+					await expect( page.getByRole( 'button', { name: 'Previous', exact: true } ) ).toBeVisible();
+					await expectAccessible( page, 'slide in the overlay' );
+				} );
 			} );
 		} );
 
@@ -159,6 +195,44 @@ test.describe( 'axe-core: no serious or critical violation in what we print (QUA
 			await page.locator( '.perf3d-viewer' ).getByRole( 'button', { name: 'View in 3D' } ).click();
 			await loaded( page, '.perf3d-viewer' );
 			await expectAccessible( page, 'shortcode with the viewer loaded' );
+		} );
+
+		test( 'the shortcode viewer in full screen, through the Fullscreen API', async ( { page } ) => {
+			await page.goto( path( pages.box ) );
+			await page.locator( '.perf3d-viewer' ).getByRole( 'button', { name: 'View in 3D' } ).click();
+			await loaded( page, '.perf3d-viewer' );
+			await fullScreen( page ).click();
+			await expect.poll( () => inFullScreen( page ) ).toBe( true );
+			await expectAccessible( page, 'shortcode in full screen' );
+			await page.keyboard.press( 'Escape' );
+		} );
+
+		test( 'keyboard: Tab reaches "Full screen", Enter enters, Escape leaves and focus returns', async ( { page } ) => {
+			await page.goto( path( pages.box ) );
+			const start = page.locator( '.perf3d-viewer' ).getByRole( 'button', { name: 'View in 3D' } );
+			for ( let i = 0; i < 60 && ! ( await start.evaluate( ( el ) => el === document.activeElement ) ); i++ ) {
+				await page.keyboard.press( 'Tab' );
+			}
+			await expect( start ).toBeFocused();
+			await page.keyboard.press( 'Enter' );
+			await loaded( page, '.perf3d-viewer' );
+			let reached = false;
+			for ( let i = 0; i < 60 && ! reached; i++ ) {
+				await page.keyboard.press( 'Tab' );
+				reached = await fullScreen( page ).evaluate( ( el ) => el === document.activeElement );
+			}
+			expect( reached, '"Full screen" is reachable with Tab' ).toBe( true );
+			const focus = await fullScreen( page ).evaluate( ( el ) => {
+				const style = getComputedStyle( el );
+				return { visible: el.matches( ':focus-visible' ), outline: style.outlineStyle !== 'none' && parseFloat( style.outlineWidth ) > 0, shadow: style.boxShadow !== 'none' };
+			} );
+			expect( focus.visible, 'the browser shows focus' ).toBe( true );
+			expect( focus.outline || focus.shadow, 'focus has an outline or a ring' ).toBe( true );
+			await page.keyboard.press( 'Enter' );
+			await expect.poll( () => inFullScreen( page ) ).toBe( true );
+			await page.keyboard.press( 'Escape' );
+			await expect.poll( () => page.evaluate( () => document.fullscreenElement ) ).toBeNull();
+			await expect( fullScreen( page ) ).toBeFocused();
 		} );
 
 		for ( const key of [ 'Enter', 'Space' ] ) {
