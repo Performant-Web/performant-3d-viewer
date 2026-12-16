@@ -45,6 +45,13 @@ The "3D Viewer" block does the same in the block editor and in block themes: cho
 
 In a block theme's Single Product template (Appearance → Editor → Templates → Single Product), leave the block without a model: each product page then shows that product's models from its "3D models" box.
 
+= Showing a model outside the product gallery =
+
+If your theme or page builder doesn't show the product gallery, add a model where you want it with either:
+
+* The block: in the block editor, click Add block (+), search for "3D Viewer" (it is in the Media category) and choose a GLB or glTF model. Its Settings panel has the poster image and the alt text.
+* The shortcode, for page builders: `[performant_3d_viewer id="123" poster="456" alt="Oak chair" class="my-class"]`. `id` is the model's attachment ID in the media library. `poster` is the attachment ID of the poster image, `alt` is the alt text and `class` adds CSS classes to the viewer. Only `id` is needed, except on a single product page, where the shortcode can be used without it (see Shortcode above).
+
 = Third-party libraries =
 
 Everything is served from your own site. Nothing is loaded from a CDN or any outside service.
@@ -159,3 +166,4 @@ Deleting the plugin removes which models are shown on which products and the GLB
 * New: the "3D Viewer" block with no model chosen shows the current product's models on a single product page, so a block theme's Single Product template can show each product's models.
 * Docs: the readme describes what the plugin does and never does, how to install it, and the screenshots.
 * Docs: a Privacy section in the readme says what the plugin stores and that nothing leaves your site.
+* Docs: a "Showing a model outside the product gallery" section says how to add the block or the shortcode, and what each shortcode attribute does.
