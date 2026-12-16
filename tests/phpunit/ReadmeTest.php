@@ -61,6 +61,28 @@ class ReadmeTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_the_short_description_is_the_spec_one_liner() {
+		preg_match( '/^## 1\. One-liner\n(.+)$/m', (string) file_get_contents( PERF3D_DIR . '/SPEC.md' ), $spec ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+		preg_match( '/^License URI: .+\n\n(.+)$/m', $this->readme(), $short );
+		$this->assertNotEmpty( $spec[1] ?? '' );
+		$this->assertSame( $spec[1], $short[1] ?? '', "readme.txt's short description should be SPEC §1's one-liner (#53)." );
+		$this->assertLessThanOrEqual( 150, strlen( $short[1] ), 'wordpress.org cuts the short description at 150 characters.' );
+	}
+
+	public function test_the_description_says_what_it_does_and_what_it_never_does() {
+		$description = $this->section( 'Description' );
+		$this->assertStringNotContainsString( 'in development', $description );
+		$this->assertStringContainsString( '= What it never does =', $description );
+		$this->assertNotSame( '', trim( $this->section( 'Installation' ) ), 'readme.txt has no Installation section.' );
+	}
+
+	public function test_every_screenshot_has_one_caption() {
+		preg_match_all( '/^(\d+)\. \S.*$/m', $this->section( 'Screenshots' ), $captions );
+		$files = glob( PERF3D_DIR . '/.wordpress-org/screenshot-*.png' );
+		$this->assertNotEmpty( $files );
+		$this->assertSame( range( 1, count( $files ) ), array_map( 'intval', $captions[1] ), 'readme.txt needs one caption per .wordpress-org/screenshot-<n>.png, in order.' );
+	}
+
 	/**
 	 * Our messages, as the code prints them, keyed by where they come from.
 	 *
@@ -137,8 +159,21 @@ class ReadmeTest extends WP_UnitTestCase {
 	 * The "Frequently Asked Questions" section of readme.txt.
 	 */
 	private function faq(): string {
-		$readme = (string) file_get_contents( PERF3D_DIR . '/readme.txt' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
-		return preg_match( '/^== Frequently Asked Questions ==$(.*?)(?=^== |\z)/ms', $readme, $match ) ? $match[1] : '';
+		return $this->section( 'Frequently Asked Questions' );
+	}
+
+	/**
+	 * One "== … ==" section of readme.txt, up to the next.
+	 *
+	 * @param string $name The section's name.
+	 */
+	private function section( string $name ): string {
+		$pattern = '/^== ' . preg_quote( $name, '/' ) . ' ==$(.*?)(?=^== |\z)/ms';
+		return preg_match( $pattern, $this->readme(), $match ) ? $match[1] : '';
+	}
+
+	private function readme(): string {
+		return (string) file_get_contents( PERF3D_DIR . '/readme.txt' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
 	}
 
 	/**
