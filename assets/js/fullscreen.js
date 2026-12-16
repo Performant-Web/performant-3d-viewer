@@ -187,18 +187,46 @@
 		}
 	}
 
-	// An ancestor with a transform or filter (a gallery slider) would pin the fixed overlay to itself, not the
-	// viewport, so those are cleared while it's open and put back after. Their transition goes too: FlexSlider's
-	// track has one, and while the transform eased out the track would still hold the overlay off screen (#135).
+	// What makes an ancestor pin a fixed element to itself instead of the viewport, and the value that stops it.
+	var PINS = {
+		transform: 'none',
+		filter: 'none',
+		perspective: 'none',
+		'backdrop-filter': 'none',
+		'will-change': 'auto',
+		contain: 'none',
+		'container-type': 'normal',
+	};
+
+	function pins( style ) {
+		return Object.keys( PINS ).some( function ( name ) {
+			var value = style.getPropertyValue( name );
+			if ( name === 'will-change' ) {
+				return /transform|filter|perspective/.test( value );
+			}
+			if ( name === 'contain' ) {
+				return /paint|layout|strict|content/.test( value );
+			}
+			return !! value && value !== PINS[ name ];
+		} );
+	}
+
+	function clear( el ) {
+		Object.keys( PINS ).forEach( function ( name ) {
+			el.style.setProperty( name, PINS[ name ], 'important' );
+		} );
+	}
+
+	// An ancestor that pins the overlay (a gallery slider's transform, a theme's containment) is cleared while it's
+	// open and put back after. Its transition goes too: FlexSlider's track has one, and while the transform eased
+	// out the track would still hold the overlay off screen (#135).
 	function openOverlay( container ) {
 		saved = [];
 		for ( var el = container.parentElement; el && el !== document.body; el = el.parentElement ) {
-			var style = window.getComputedStyle( el );
-			if ( style.transform !== 'none' || style.filter !== 'none' ) {
+			if ( pins( window.getComputedStyle( el ) ) ) {
 				saved.push( [ el, el.style.cssText ] );
 				el.style.setProperty( 'transition', 'none', 'important' );
-				el.style.setProperty( 'transform', 'none', 'important' );
-				el.style.setProperty( 'filter', 'none', 'important' );
+				clear( el );
 			}
 		}
 		overlay = true;
