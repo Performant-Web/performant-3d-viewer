@@ -27,7 +27,7 @@ const button = ( page: Page, name: string ) => box( page ).getByRole( 'button', 
 
 /** The src of the store's images in the gallery, in DOM order: every slide except ours (as gallery.spec.ts). */
 const imageSources = ( page: Page ) =>
-	page.locator( '.woocommerce-product-gallery__wrapper > .woocommerce-product-gallery__image:not(.perf3d-slide) img' )
+	page.locator( '.woocommerce-product-gallery__wrapper > .woocommerce-product-gallery__image:not(.perf3d-slide) > a > img' )
 		.evaluateAll( ( images ) => images.map( ( image ) => image.getAttribute( 'src' ) ) );
 
 /** The style attribute of the viewer's every ancestor up to <body>: the overlay may change those (fullscreen.js). */
@@ -62,11 +62,13 @@ async function startModel( page: Page, testInfo: TestInfo ) {
 	await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
 }
 
-/** Uncaught errors from now on, and console errors other than the failed request itself. */
+/**
+ * Uncaught errors from now on. Not console errors: <model-viewer> logs the 404 itself with console.error,
+ * which is the failure being tested, not an error the page failed to handle (as viewer-failure.spec.ts).
+ */
 function pageErrors( page: Page ): string[] {
 	const errors: string[] = [];
 	page.on( 'pageerror', ( error ) => errors.push( error.message ) );
-	page.on( 'console', ( message ) => message.type() === 'error' && ! message.text().includes( 'Failed to load resource' ) && errors.push( message.text() ) );
 	return errors;
 }
 
