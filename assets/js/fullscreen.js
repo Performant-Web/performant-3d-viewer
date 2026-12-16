@@ -190,6 +190,11 @@
 	// What makes an ancestor pin a fixed element to itself instead of the viewport, and the value that stops it.
 	var PINS = {
 		transform: 'none',
+		translate: 'none',
+		scale: 'none',
+		rotate: 'none',
+		'transform-style': 'flat',
+		'offset-path': 'none',
 		filter: 'none',
 		perspective: 'none',
 		'backdrop-filter': 'none',
@@ -203,7 +208,7 @@
 		return Object.keys( PINS ).some( function ( name ) {
 			var value = style.getPropertyValue( name );
 			if ( name === 'will-change' ) {
-				return /transform|filter|perspective/.test( value );
+				return /transform|translate|scale|rotate|filter|perspective/.test( value );
 			}
 			if ( name === 'contain' ) {
 				return /paint|layout|strict|content/.test( value );

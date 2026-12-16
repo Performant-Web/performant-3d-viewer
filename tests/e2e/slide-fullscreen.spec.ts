@@ -145,7 +145,9 @@ test.describe( 'Full screen from a gallery slide', () => {
 						const r = el.getBoundingClientRect();
 						const s = getComputedStyle( el );
 						// What placed the box, for the failure message: its own position and its offset parent.
-						const why = [ s.position, s.left, s.marginLeft, s.transform, el.style.cssText, ( el as HTMLElement ).offsetParent?.className ].join( ' | ' );
+						const parent = ( el as HTMLElement ).offsetParent;
+						const p = parent ? getComputedStyle( parent ) : null;
+						const why = [ s.position, s.left, el.style.cssText, parent?.className, p && [ p.transform, p.translate, p.scale, p.rotate, p.willChange, p.contain, p.containerType, p.filter, p.perspective, p.transformStyle, p.backdropFilter, parent?.getAttribute( 'style' ) ].join( ' / ' ) ].join( ' | ' );
 						return { x: r.x, y: r.y, width: r.width, height: r.height, why };
 					} );
 					expect( Math.abs( rect.x ), rect.why ).toBeLessThanOrEqual( 1 );
