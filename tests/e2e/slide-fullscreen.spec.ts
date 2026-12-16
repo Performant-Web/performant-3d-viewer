@@ -143,9 +143,12 @@ test.describe( 'Full screen from a gallery slide', () => {
 					await expect( box( page ) ).toHaveClass( /perf3d-viewer--overlay/ );
 					const rect = await box( page ).evaluate( ( el ) => {
 						const r = el.getBoundingClientRect();
-						return { x: r.x, y: r.y, width: r.width, height: r.height };
+						const s = getComputedStyle( el );
+						// What placed the box, for the failure message: its own position and its offset parent.
+						const why = [ s.position, s.left, s.marginLeft, s.transform, el.style.cssText, ( el as HTMLElement ).offsetParent?.className ].join( ' | ' );
+						return { x: r.x, y: r.y, width: r.width, height: r.height, why };
 					} );
-					expect( Math.abs( rect.x ) ).toBeLessThanOrEqual( 1 );
+					expect( Math.abs( rect.x ), rect.why ).toBeLessThanOrEqual( 1 );
 					expect( Math.abs( rect.y ) ).toBeLessThanOrEqual( 1 );
 					expect( Math.abs( rect.width - 390 ) ).toBeLessThanOrEqual( 1 );
 					expect( Math.abs( rect.height - 844 ) ).toBeLessThanOrEqual( 1 );

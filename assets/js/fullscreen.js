@@ -196,6 +196,7 @@
 		'will-change': 'auto',
 		contain: 'none',
 		'container-type': 'normal',
+		'content-visibility': 'visible',
 	};
 
 	function pins( style ) {
@@ -229,6 +230,11 @@
 				clear( el );
 			}
 		}
+		// Inline and important: no theme's gallery rule, however specific, can move the box (Astra did, #135).
+		saved.push( [ container, container.style.cssText ] );
+		[ [ 'position', 'fixed' ], [ 'top', '0' ], [ 'right', '0' ], [ 'bottom', '0' ], [ 'left', '0' ], [ 'margin', '0' ], [ 'transform', 'none' ] ].forEach( function ( pair ) {
+			container.style.setProperty( pair[ 0 ], pair[ 1 ], 'important' );
+		} );
 		overlay = true;
 		container.classList.add( 'perf3d-viewer--overlay' );
 		root.classList.add( 'perf3d-overlay-open' );
