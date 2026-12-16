@@ -2,6 +2,8 @@ import { test, expect, type Page } from '@wordpress/e2e-test-utils-playwright';
 import { testsCli } from './utils/debug-log';
 import { installedThemes } from './global-setup';
 import { press } from './utils/press';
+import { touchDrag } from './utils/touch';
+import type { Locator } from '@playwright/test';
 
 // Model slides in WooCommerce's own product gallery (#6), in each SPEC §9 theme. global-setup.ts
 // installs the pinned Storefront and Astra (#38); Twenty Twenty-Five ships with WordPress.
@@ -26,6 +28,12 @@ const thumbs = ( page: Page ) => page.locator( '.woocommerce-product-gallery .fl
 const imageSources = ( page: Page ) =>
 	page.locator( '.woocommerce-product-gallery__wrapper > .woocommerce-product-gallery__image:not(.perf3d-slide) > a > img' )
 		.evaluateAll( ( images ) => images.map( ( image ) => image.getAttribute( 'src' ) ) );
+
+type Orbit = { theta: number };
+const theta = ( viewer: Locator ) =>
+	viewer.evaluate( ( el ) => ( el as HTMLElement & { getCameraOrbit: () => Orbit } ).getCameraOrbit().theta );
+
+const PHONE_ONLY = 'touch drag is a phone gesture (#39)';
 
 const colour = ( page: Page ) => page.locator( 'form.variations_form select[name="attribute_colour"]' );
 
@@ -135,6 +143,37 @@ test.describe( 'Gallery', () => {
 				await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
 				expect( heavy().some( ( url ) => url.includes( 'model-viewer.min.js' ) ) ).toBe( true );
 				expect( heavy().some( ( url ) => url.includes( 'perf3d-gallery-box' ) ) ).toBe( true );
+			} );
+
+			test( 'a touch drag on the loaded model turns it and leaves the model slide showing', async ( { page }, testInfo ) => {
+				test.skip( testInfo.project.name !== 'chrome-mobile', PHONE_ONLY );
+				await page.goto( path( products.model ) );
+				await press( thumbs( page ).nth( 1 ), testInfo );
+				await settledOn( page, 1 );
+				await press( slides( page ).nth( 1 ).getByRole( 'button', { name: 'View in 3D' } ), testInfo );
+				const viewer = slides( page ).nth( 1 ).locator( 'model-viewer' );
+				await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
+				const before = await theta( viewer );
+
+				await touchDrag( page, viewer, -150 );
+
+				await expect.poll( async () => Math.abs( ( await theta( viewer ) ) - before ) ).toBeGreaterThan( 0.1 );
+				await settledOn( page, 1 );
+				// Checked again once FlexSlider is still: a swipe the loader let through would have moved on by now.
+				await expect( slides( page ).nth( 1 ) ).toHaveClass( /flex-active-slide/ );
+				await expect( slides( page ).nth( 2 ) ).not.toHaveClass( /flex-active-slide/ );
+			} );
+
+			test( 'the same touch drag on a photo still swipes the slider', async ( { page }, testInfo ) => {
+				// The control: it proves the drag reaches FlexSlider, so the test above can't pass for nothing.
+				test.skip( testInfo.project.name !== 'chrome-mobile', PHONE_ONLY );
+				await page.goto( path( products.model ) );
+				await expect( slides( page ) ).toHaveCount( 3 );
+				await settledOn( page, 0 );
+
+				await touchDrag( page, slides( page ).first(), -150 );
+
+				await settledOn( page, 1 );
 			} );
 
 			test( 'the lightbox from the image after the model opens that image', async ( { page }, testInfo ) => {
