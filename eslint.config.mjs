@@ -9,6 +9,12 @@ export default [
 	},
 	...wordpress.configs[ 'recommended' ],
 	{
+		// Layout is ours, not Prettier's: the preset's formatting rules would reflow every file.
+		rules: {
+			'prettier/prettier': 'off',
+		},
+	},
+	{
 		files: [ 'assets/js/**/*.js', 'blocks/**/*.js' ],
 		languageOptions: {
 			sourceType: 'script',
