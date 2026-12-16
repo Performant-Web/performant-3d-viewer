@@ -187,18 +187,59 @@
 		}
 	}
 
-	// An ancestor with a transform or filter (a gallery slider) would pin the fixed overlay to itself, not the
-	// viewport, so those are cleared while it's open and put back after.
+	// What makes an ancestor pin a fixed element to itself instead of the viewport, and the value that stops it.
+	var PINS = {
+		transform: 'none',
+		translate: 'none',
+		scale: 'none',
+		rotate: 'none',
+		'transform-style': 'flat',
+		'offset-path': 'none',
+		filter: 'none',
+		perspective: 'none',
+		'backdrop-filter': 'none',
+		'will-change': 'auto',
+		contain: 'none',
+		'container-type': 'normal',
+		'content-visibility': 'visible',
+	};
+
+	function pins( style ) {
+		return Object.keys( PINS ).some( function ( name ) {
+			var value = style.getPropertyValue( name );
+			if ( name === 'will-change' ) {
+				return /transform|translate|scale|rotate|filter|perspective/.test( value );
+			}
+			if ( name === 'contain' ) {
+				return /paint|layout|strict|content/.test( value );
+			}
+			return !! value && value !== PINS[ name ];
+		} );
+	}
+
+	function clear( el ) {
+		Object.keys( PINS ).forEach( function ( name ) {
+			el.style.setProperty( name, PINS[ name ], 'important' );
+		} );
+	}
+
+	// An ancestor that pins the overlay (a gallery slider's transform, a theme's containment) is cleared while it's
+	// open and put back after. Its transition goes too: FlexSlider's track has one, and while the transform eased
+	// out the track would still hold the overlay off screen (#135).
 	function openOverlay( container ) {
 		saved = [];
-		for ( var el = container.parentElement; el && el !== document.body; el = el.parentElement ) {
-			var style = window.getComputedStyle( el );
-			if ( style.transform !== 'none' || style.filter !== 'none' ) {
+		for ( var el = container.parentElement; el && el !== root; el = el.parentElement ) {
+			if ( pins( window.getComputedStyle( el ) ) ) {
 				saved.push( [ el, el.style.cssText ] );
-				el.style.setProperty( 'transform', 'none', 'important' );
-				el.style.setProperty( 'filter', 'none', 'important' );
+				el.style.setProperty( 'transition', 'none', 'important' );
+				clear( el );
 			}
 		}
+		// Inline and important: no theme's gallery rule, however specific, can move the box (Astra did, #135).
+		saved.push( [ container, container.style.cssText ] );
+		[ [ 'position', 'fixed' ], [ 'top', '0' ], [ 'right', '0' ], [ 'bottom', '0' ], [ 'left', '0' ], [ 'margin', '0' ], [ 'transform', 'none' ] ].forEach( function ( pair ) {
+			container.style.setProperty( pair[ 0 ], pair[ 1 ], 'important' );
+		} );
 		overlay = true;
 		container.classList.add( 'perf3d-viewer--overlay' );
 		root.classList.add( 'perf3d-overlay-open' );
@@ -207,7 +248,11 @@
 
 	function closeOverlay() {
 		var container = current;
+		// Back without easing in from "none" (the slide would glide in), then with the element's own style.
 		saved.forEach( function ( item ) {
+			item[ 0 ].style.cssText = item[ 1 ];
+			item[ 0 ].style.setProperty( 'transition', 'none', 'important' );
+			void item[ 0 ].offsetWidth; // Apply the transform now, before the transition comes back.
 			item[ 0 ].style.cssText = item[ 1 ];
 		} );
 		saved = [];

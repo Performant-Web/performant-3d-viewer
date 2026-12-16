@@ -30,7 +30,7 @@ const chrome = { channel: channel || undefined, launchOptions: { chromiumSandbox
 // The shopper-facing specs also run at a phone's size, with touch (SPEC §9, #39). Admin specs and
 // org/ stay desktop only: a shopper's phone is where the pain is (§3 P4), not the owner's admin.
 // fullscreen (#15), fullscreen-gallery (#16), block (#18) and stl (#26) join when they land.
-const SHOPPER_SPECS = [ 'viewer', 'viewer-failure', 'gallery', 'fullscreen', 'fullscreen-gallery', 'block', 'stl' ];
+const SHOPPER_SPECS = [ 'viewer', 'viewer-failure', 'gallery', 'fullscreen', 'fullscreen-gallery', 'slide-fullscreen', 'block', 'stl' ];
 
 export default defineConfig( {
 	testDir: './tests/e2e',
