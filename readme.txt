@@ -99,6 +99,7 @@ The "3D models" box shows this instead of its add button when the product has as
 * New: models show in the WooCommerce product gallery, mixed with the product's images at the places you chose, each with its own thumbnail. The 3D viewer loads only when a shopper opens it. The lightbox shows the model's poster for now.
 * Fix: on a variable product whose gallery starts with a model, choosing a variation shows its image in the main image's slide and thumbnail, and "Clear" restores it, as without the plugin. The model slide stays as it is.
 * New: WooCommerce lists the plugin as compatible with the cart and checkout blocks, and the Plugins screen shows which WooCommerce versions it supports.
+* Fix: once a model has loaded, its poster image no longer shows behind it, in the page or in full screen. The poster still shows while the model loads and again if it fails.
 * Fix: a model whose gallery slide is out of view when "View in 3D" is pressed now loads, instead of waiting until it scrolls into view.
 * New: users who can edit products can upload GLB, glTF and STL files to the media library; each file is checked by its content.
 * New: the plugin works without WooCommerce as a plain 3D viewer through the shortcode; without WooCommerce, users who can edit posts and upload files can upload models. The product gallery and the 3D models box appear when WooCommerce is active.

@@ -103,6 +103,32 @@ test.describe( 'Viewer', () => {
 		expect( urls.filter( ( url ) => new URL( url ).origin !== origin ) ).toEqual( [] );
 	} );
 
+	// #142: the poster covers the box while the model loads, and steps aside once it has, so it never shows behind the model.
+	test( 'the poster stays while the model loads and is hidden once it has', async ( { page }, testInfo ) => {
+		// Hold the model back until the loading state has been checked, so the test doesn't race the download.
+		let release!: () => void;
+		const held = new Promise< void >( ( resolve ) => ( release = resolve ) );
+		await page.route( /\.glb(\?|$)/, async ( route ) => {
+			await held;
+			await route.continue();
+		} );
+		await page.goto( path( pages.box ) );
+		await press( page.getByRole( 'button', { name: 'View in 3D' } ), testInfo );
+
+		const container = page.locator( '.perf3d-viewer' );
+		const poster = page.locator( 'img.perf3d-viewer__poster' );
+		const viewer = page.locator( '.perf3d-viewer model-viewer' );
+		await expect( viewer ).toHaveCount( 1 );
+		expect( await viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ) ).toBe( false );
+		expect( await poster.evaluate( ( img ) => getComputedStyle( img ).visibility ) ).toBe( 'visible' );
+		await expect( container ).not.toHaveClass( /\bis-loaded\b/ );
+
+		release();
+		await expectModelLoaded( page );
+		await expect( container ).toHaveClass( /\bis-loaded\b/ );
+		expect( await poster.evaluate( ( img ) => getComputedStyle( img ).visibility ) ).toBe( 'hidden' );
+	} );
+
 	test( 'Tab reaches the button and Enter starts the viewer', async ( { page } ) => {
 		await page.goto( path( pages.box ) );
 		const button = page.getByRole( 'button', { name: 'View in 3D' } );

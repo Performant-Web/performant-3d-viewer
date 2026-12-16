@@ -82,7 +82,7 @@
 		if ( viewer ) {
 			viewer.remove();
 		}
-		container.classList.remove( 'is-loading', 'is-active' );
+		container.classList.remove( 'is-loading', 'is-active', 'is-loaded' );
 		container.classList.add( 'is-failed' );
 		container.querySelector( '.perf3d-viewer__start' ).hidden = true;
 		container.querySelector( '.perf3d-viewer__error' ).hidden = false;
@@ -118,6 +118,7 @@
 		} );
 		viewer.addEventListener( 'load', function () {
 			container.classList.remove( 'is-loading' );
+			container.classList.add( 'is-loaded' ); // The poster steps aside, so it doesn't show behind the model (#142).
 			home = camera( viewer );
 			focusViewer( viewer );
 		} );
