@@ -75,7 +75,13 @@ async function recordBaseline( browser: Browser, baseURL: string ) {
 		watch( page, urls );
 		for ( const target of paths ) {
 			await page.goto( target );
-			await page.waitForLoadState( 'networkidle' );
+			// The block editor never goes network-idle (its own outside requests hang), so wait for its canvas;
+			// the requests it starts on load are already in the baseline by then.
+			if ( target.includes( 'post-new.php' ) ) {
+				await page.waitForSelector( '.edit-post-visual-editor', { timeout: 120_000 } );
+			} else {
+				await page.waitForLoadState( 'networkidle' );
+			}
 		}
 		await context.close();
 	};
