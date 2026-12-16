@@ -70,6 +70,72 @@
 	display: none;
 }
 
+/* "Full screen" and "Reset view": only on a started viewer, and "Full screen" only once fullscreen.js runs. */
+.perf3d-viewer__controls {
+	display: none;
+	position: absolute;
+	top: 0.5rem;
+	right: 0.5rem;
+	gap: 0.5rem;
+}
+
+.perf3d-viewer.is-active .perf3d-viewer__controls {
+	display: flex;
+}
+
+.perf3d-viewer__controls button {
+	display: none;
+	padding: 0.4em 0.9em;
+	border: 1px solid #1e1e1e;
+	border-radius: 2em;
+	background: #fff;
+	color: #1e1e1e;
+	font: inherit;
+	font-size: 0.875em;
+	line-height: 1.2;
+	cursor: pointer;
+}
+
+.perf3d-viewer__controls .perf3d-viewer__reset,
+.perf3d-fullscreen-ready .perf3d-viewer__controls .perf3d-viewer__fullscreen:not([hidden]) {
+	display: block;
+}
+
+.perf3d-viewer__controls button:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+/* Full screen through the Fullscreen API: the browser sizes the box; drop the square shape. */
+.perf3d-viewer:fullscreen {
+	aspect-ratio: auto;
+	background: #f2f2f2;
+}
+
+.perf3d-viewer:-webkit-full-screen {
+	aspect-ratio: auto;
+	width: 100%;
+	height: 100%;
+	background: #f2f2f2;
+}
+
+/* Full screen without the API (iPhone Safari): the box covers the viewport, on top of everything. */
+.perf3d-viewer.perf3d-viewer--overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 2147483647;
+	width: 100%;
+	max-width: none;
+	height: 100vh;
+	height: 100dvh;
+	margin: 0;
+	aspect-ratio: auto;
+}
+
+html.perf3d-overlay-open {
+	overflow: hidden;
+}
+
 /* In the WooCommerce gallery: the zoom's hover image would cover the button and the model. */
 .perf3d-slide .zoomImg {
 	display: none !important;

@@ -102,3 +102,4 @@ The "3D models" box shows this instead of its add button when the product has as
 * New: Tools → Site Health → Info has a "Performant 3D Viewer" section (versions, WooCommerce and HPOS, how many products have models, the theme's gallery support) that "Copy site info to clipboard" includes, for support requests. Nothing personal is in it, and nothing is sent anywhere.
 * Docs: a "Which themes and page builders work?" FAQ entry lists the themes tested on every release and the page builders checked by hand.
 * Docs: a troubleshooting FAQ with an entry for each message a store owner can meet ("3D view unavailable", a refused upload, an upload size limit, the models limit), its cause and fix, and an entry listing the developer filters.
+* New: a started viewer has "Full screen" and "Reset view" buttons. Full screen uses the browser's own full screen, and on iPhone a view that covers the screen. Escape leaves it. "Reset view" turns the model back to its starting view.
