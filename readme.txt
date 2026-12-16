@@ -7,11 +7,29 @@ Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-3D model viewer for WordPress and WooCommerce: show GLB/glTF models with textures in product galleries, lightboxes and pages, fast on mobile.
+3D models in the WooCommerce product gallery, beside your photos, with textures that look the way they do in your CAD tool.
 
 == Description ==
 
-Performant 3D Viewer for WooCommerce is in development and not yet released.
+3D models in the WooCommerce product gallery, beside your photos, with textures that look the way they do in your CAD tool.
+
+Many 3D viewers put the model next to the product gallery, or in place of it, instead of among your photos. Models often show up white or without their colours, and full screen breaks on iPhone. This plugin puts each model in the gallery itself, shows it with its own colours and textures, and has a full screen that works on phones.
+
+What it does, free and complete:
+
+* Put 3D models (GLB or glTF) in your product gallery, between your photos, each with its own thumbnail and poster image.
+* Full screen with zoom and orbit, on iPhone too. Go through all the product's photos and models without leaving it.
+* Colours and textures as your CAD tool shows them.
+* A block and a shortcode for page builders and block themes that show their own gallery.
+* STL files shown with a neutral material.
+
+= What it never does =
+
+* Nothing loads on pages without a model: the 3D viewer only loads when a shopper opens a model.
+* It never replaces, hides or reorders your product photos.
+* Nothing comes from a CDN or any outside service: everything is served from your own site.
+* No tracking, and nothing is sent anywhere.
+* Uninstalling it leaves your uploaded models and images in the media library.
 
 = Shortcode =
 
@@ -34,6 +52,23 @@ Everything is served from your own site. Nothing is loaded from a CDN or any out
 * model-viewer 4.4.0 by Google, Apache-2.0, https://github.com/google/model-viewer (includes three.js, MIT, https://github.com/mrdoob/three.js).
 * Draco glTF decoder by Google, Apache-2.0, https://github.com/google/draco, from three.js 0.183.2.
 * Basis Universal transcoder by Binomial, Apache-2.0, https://github.com/BinomialLLC/basis_universal, from three.js 0.183.2.
+
+== Installation ==
+
+1. In your WordPress admin, go to Plugins → Add New Plugin and search for "Performant 3D Viewer".
+2. Install and activate it.
+3. Edit a product. In the "3D models" box, add a GLB model from the media library and choose its place among the product's images.
+4. Update the product.
+
+There is nothing else to set up.
+
+== Screenshots ==
+
+1. Where does the model show? In the product gallery, between the photos, with its own thumbnail.
+2. Can shoppers look closer? Full screen, with Previous and Next to go through every photo and model.
+3. Does it work on a phone? Yes, full screen covers the screen, on iPhone too.
+4. How do I add a model? In the "3D models" box on the product edit screen: choose the model, its poster and its place.
+5. What about pages and page builders? The "3D Viewer" block, here in the editor with a model chosen.
 
 == Frequently Asked Questions ==
 
@@ -114,3 +149,4 @@ The "3D models" box shows this instead of its add button when the product has as
 * New: in the product gallery, full screen has "Previous" and "Next" buttons (and the arrow keys, and a swipe on an image) to go through all the product's images and models in gallery order without leaving full screen.
 * New: the "3D Viewer" block, the same viewer as the shortcode, for pages and block themes.
 * New: the "3D Viewer" block with no model chosen shows the current product's models on a single product page, so a block theme's Single Product template can show each product's models.
+* Docs: the readme describes what the plugin does and never does, how to install it, and the screenshots.
