@@ -19,7 +19,13 @@ test.describe( 'Smoke', () => {
 		const row = page.locator( `tr[data-plugin="${ PLUGIN }.php"]` );
 		await expect( row ).toBeVisible();
 
-		await row.getByRole( 'link', { name: /^Activate/ } ).click();
+		// Wait for the Plugins screen the activation redirects to, not for Playwright's default "scheduled
+		// navigations", which timed out in 2 of 5 runs (#20). The URL has to name the redirect: we are on
+		// plugins.php already, and waitForURL returns at once when the current URL matches.
+		await Promise.all( [
+			page.waitForURL( /plugins\.php\?(.*&)?activate=true/, { waitUntil: 'domcontentloaded' } ),
+			row.getByRole( 'link', { name: /^Activate/ } ).click( { noWaitAfter: true } ),
+		] );
 		await expect( page.locator( `tr[data-plugin="${ PLUGIN }.php"].active` ) ).toBeVisible();
 
 		// Load a few screens so anything we hook into runs at least once.

@@ -4,6 +4,7 @@ import { test, expect, type Browser, type Page } from '@wordpress/e2e-test-utils
 import { testsCli } from '../utils/debug-log';
 import { installedThemes } from '../global-setup';
 import { press } from '../utils/press';
+import { cubeStl } from '../utils/stl';
 
 // Nothing leaves the site (SPEC §10, SPEC §5 Must never 4, factory QUALITY §3, #42), through the
 // plugin's main flows. Server side, a must-use log (tests/e2e/fixtures/outbound-log.php) records each
@@ -35,6 +36,8 @@ let net = '';
 let previousTheme = '';
 let comingSoon = '';
 let ids: Ids;
+// The STL uploaded in its flow, deleted in afterAll (with it, its GLB: SPEC §7, STL).
+let stlId = 0;
 let pages: { draco: string; product: string; edit: string };
 let siteHost = '';
 // Hosts other than the site's that the same pages request with the plugin inactive.
@@ -116,6 +119,9 @@ test.describe( 'No outbound requests (QUALITY §3)', () => {
 		}
 		testsCli( `wp eval-file ${ FIXTURES }/product-panel.php teardown` );
 		testsCli( `wp eval-file ${ FIXTURES }/viewer.php teardown` );
+		if ( stlId ) {
+			wp( `post delete ${ stlId } --force` );
+		}
 		const media = ( await requestUtils.rest( { path: '/wp/v2/media', params: { search: MODEL } } ) ) as Array< { id: number } >;
 		for ( const { id } of media ) {
 			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/media/${ id }`, params: { force: true } } );
@@ -151,6 +157,20 @@ test.describe( 'No outbound requests (QUALITY §3)', () => {
 			multipart: { file: { name: `${ MODEL }.glb`, mimeType: 'model/gltf-binary', buffer: fs.readFileSync( 'tests/fixtures/models/Box.glb' ) } },
 		} ) ) as { mime_type?: string; message?: string };
 		expect( media.mime_type, media.message ).toBe( 'model/gltf-binary' );
+	} );
+
+	// The upload request runs our STL to GLB conversion (SPEC §7, STL), a server path of ours (#127).
+	test( 'upload an STL through the media REST route', async ( { requestUtils } ) => {
+		const media = ( await requestUtils.rest( {
+			method: 'POST',
+			path: '/wp/v2/media',
+			multipart: { file: { name: 'perf3d-outbound-cube.stl', mimeType: 'model/stl', buffer: cubeStl() } },
+		} ) ) as { id?: number; message?: string };
+		expect( media.id, media.message ).toBeTruthy();
+		stlId = media.id!;
+		// A request that converted nothing proves nothing.
+		const glb = wp( `eval "echo wp_get_attachment_metadata( ${ stlId } )['perf3d_glb'] ?? '';"` );
+		expect( glb, 'the STL\'s perf3d_glb metadata' ).toMatch( /\.glb$/ );
 	} );
 
 	test( 'add the model and a poster in the "3D models" panel, and update', async ( { page, admin } ) => {
