@@ -20,6 +20,15 @@
 	object-fit: contain;
 }
 
+/*
+ * Once the model has loaded, the poster steps aside: the model's background is transparent, so it would show
+ * behind it (#142). Visibility, so the box keeps its size; ">", so a viewer moved into another's stage keeps its own state.
+ */
+.perf3d-viewer.is-loaded > .perf3d-viewer__poster,
+.perf3d-viewer.is-loaded > .perf3d-viewer__placeholder {
+	visibility: hidden;
+}
+
 .perf3d-viewer__model {
 	position: absolute;
 	inset: 0;
