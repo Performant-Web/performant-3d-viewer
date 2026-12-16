@@ -92,7 +92,7 @@
 		viewer.className = 'perf3d-viewer__model';
 		// A drag on the model turns it; it shouldn't also swipe a slider the viewer sits in (the product gallery).
 		viewer.addEventListener( 'touchstart', function ( event ) {
-			// TEMPORARY (#134 self-check): stop removed to show the e2e test fails; reverted in the next commit.
+			event.stopPropagation();
 		}, { passive: true } );
 		viewer.addEventListener( 'error', function () {
 			fail( container );
