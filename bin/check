@@ -175,12 +175,14 @@ check_phpstan() { # check_phpstan [FILE...]
 check_eslint() { # check_eslint [FILE...]: none means assets/js and blocks
 	local files="$*" what="assets/js and blocks" n first
 	[ $# -gt 0 ] && what="$# file(s)"
-	step eslint eslint.log "node_modules/.bin/eslint --format compact ${files:-assets/js blocks}"
-	n=$(grep -cE ": line [0-9]+, col [0-9]+, (Error|Warning) - " "$LOGS/eslint.log" || true)
+	# ESLint 9's core formatter is stylish only: a file's path on its own line, its problems indented under it.
+	step eslint eslint.log "node_modules/.bin/eslint ${files:-assets/js blocks}"
+	n=$(grep -cE '^ +[0-9]+:[0-9]+ +(error|warning) ' "$LOGS/eslint.log" || true)
 	if [ "$STATUS" = 0 ]; then
 		report PASS ESLint "$what" "$SECS"
 	else
-		first="$(grep -m1 -E ": line [0-9]+, col [0-9]+, (Error|Warning) - " "$LOGS/eslint.log" || tail -n1 "$LOGS/eslint.log")"
+		first="$(awk '/^[^ ]/ && !/^✖/ { file = $0 } /^ +[0-9]+:[0-9]+ +(error|warning) / { print file ": " $0; exit }' "$LOGS/eslint.log")"
+		[ -n "$first" ] || first="$(tail -n1 "$LOGS/eslint.log")"
 		report FAIL ESLint "$what, $n problem(s); first: ${first:0:110}" "$SECS"
 	fi
 }
