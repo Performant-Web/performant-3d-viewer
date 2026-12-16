@@ -7,7 +7,7 @@ export default [
 	{
 		ignores: [ 'assets/vendor/**', 'node_modules/**', 'vendor/**' ],
 	},
-	...wordpress.configs[ 'recommended-with-formatting' ],
+	...wordpress.configs[ 'recommended' ],
 	{
 		files: [ 'assets/js/**/*.js', 'blocks/**/*.js' ],
 		languageOptions: {
