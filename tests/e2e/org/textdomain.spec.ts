@@ -177,7 +177,8 @@ test.describe( 'Translations load on time, in German (QUALITY §3)', () => {
 		await page.getByRole( 'searchbox' ).fill( BLOCK_TITLE );
 		await page.getByRole( 'option', { name: BLOCK_TITLE } ).click();
 		const block = editor.canvas.locator( '[data-type="performant/viewer-3d"]' );
-		await expect( block.getByText( BLOCK_PROMPT ) ).toBeVisible();
+		// Attached, not visible: CI found the German text in the placeholder, which this canvas doesn't show as visible.
+		await expect( block.getByText( BLOCK_PROMPT ) ).toBeAttached();
 	} );
 
 	test.describe( 'as a shopper', () => {
