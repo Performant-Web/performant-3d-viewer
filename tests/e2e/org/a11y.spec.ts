@@ -10,11 +10,16 @@ import { installedThemes } from '../global-setup';
 const FIXTURES = 'wp-content/plugins/performant-3d-viewer/tests/e2e/fixtures';
 const OURS = [ '#perf3d_models', '.perf3d-slide', '.perf3d-viewer' ];
 const TAGS = [ 'wcag2a', 'wcag2aa', 'wcag21aa' ];
+// The block (#18, #97): its wrapper on the page and in the editor's canvas, and its panel in the block sidebar.
+const BLOCK = [ '.wp-block-performant-viewer-3d' ];
+const BLOCK_SIDEBAR = [ '.interface-complementary-area .components-panel' ];
 const THEME = 'storefront';
 // axe-core is already in node_modules, through @wordpress/e2e-test-utils-playwright: no dependency added.
 const AXE = require.resolve( 'axe-core/axe.min.js' );
 
 type Violation = { id: string; impact: string | null; help: string; nodes: { target: unknown[] }[] };
+// The editor's canvas is an iframe: axe runs in that frame, against the block inside it.
+type Frame = ReturnType< Page[ 'mainFrame' ] >;
 
 const fixture = < T >( name: string, action: string ): T | null => {
 	const out = testsCli( `wp eval-file ${ FIXTURES }/${ name }.php ${ action }` );
@@ -26,10 +31,10 @@ const path = ( url: string ) => {
 	return pathname + search;
 };
 
-/** axe-core on our elements on the page; at least one of them must be there. */
-async function scan( page: Page ): Promise< Violation[] > {
-	await page.addScriptTag( { path: AXE } );
-	return page.evaluate(
+/** axe-core on our elements on the page (or in the editor's canvas frame); at least one of them must be there. */
+async function scan( page: Page, selectors: string[] = OURS, scope: Page | Frame = page ): Promise< Violation[] > {
+	await scope.addScriptTag( { path: AXE } );
+	return scope.evaluate(
 		async ( { selectors, tags } ) => {
 			const present = selectors.filter( ( selector ) => document.querySelector( selector ) );
 			if ( present.length === 0 ) {
@@ -39,19 +44,25 @@ async function scan( page: Page ): Promise< Violation[] > {
 			const result = await axe.run( { include: present.map( ( selector ) => [ selector ] ) }, { runOnly: { type: 'tag', values: tags } } );
 			return result.violations.map( ( { id, impact, help, nodes } ) => ( { id, impact, help, nodes: nodes.map( ( { target } ) => ( { target } ) ) } ) );
 		},
-		{ selectors: OURS, tags: TAGS }
+		{ selectors, tags: TAGS }
 	);
 }
 
 /** Fails on serious and critical violations; prints the count of the rest. */
-async function expectAccessible( page: Page, state: string ): Promise< void > {
-	const violations = await scan( page );
+async function expectAccessible( page: Page, state: string, selectors: string[] = OURS, scope: Page | Frame = page ): Promise< void > {
+	const violations = await scan( page, selectors, scope );
 	const blocking = violations.filter( ( v ) => v.impact === 'serious' || v.impact === 'critical' );
 	const minor = violations.filter( ( v ) => v.impact === 'minor' ).length;
 	const moderate = violations.filter( ( v ) => v.impact === 'moderate' ).length;
 	// eslint-disable-next-line no-console
 	console.log( `a11y ${ state }: ${ blocking.length } serious or critical, ${ moderate } moderate, ${ minor } minor${ violations.length ? ` (${ violations.map( ( v ) => `${ v.id }: ${ v.impact }` ).join( ', ' ) })` : '' }` );
 	expect( blocking.map( ( v ) => `${ v.id } (${ v.impact }): ${ v.help } at ${ v.nodes.map( ( n ) => JSON.stringify( n.target ) ).join( ', ' ) }` ), state ).toEqual( [] );
+}
+
+/** The editor's canvas, where WordPress draws the block being edited. */
+async function canvas( page: Page ): Promise< Frame > {
+	const handle = await page.waitForSelector( 'iframe[name="editor-canvas"]' );
+	return ( await handle.contentFrame() )!;
 }
 
 const loaded = ( page: Page, container: string ) =>
@@ -193,6 +204,88 @@ test.describe( 'axe-core: no serious or critical violation in what we print (QUA
 			} );
 			const violations = await scan( page );
 			expect( violations.filter( ( v ) => v.impact === 'critical' ).map( ( v ) => v.id ) ).toContain( 'button-name' );
+		} );
+	} );
+
+	// The "3D Viewer" block (#18), on the editor's screen and on the page (#97): its markup is ours, so it's scanned like the rest.
+	test.describe( 'the 3D Viewer block', () => {
+		let block: { box: number; poster: number; block: string; page: string };
+
+		test.beforeAll( () => {
+			block = fixture( 'a11y-block', 'setup' )!;
+		} );
+
+		test.afterAll( () => {
+			fixture( 'a11y-block', 'teardown' );
+		} );
+
+		test( 'in the editor, with no model: the placeholder', async ( { admin, editor, page } ) => {
+			await admin.createNewPost( { title: 'perf3d e2e a11y block editor' } );
+			await editor.canvas.getByRole( 'textbox', { name: 'Add title' } ).focus();
+			await page.keyboard.press( 'End' );
+			await page.keyboard.press( 'Enter' );
+			await page.keyboard.type( '/3D Viewer' );
+			await expect( page.getByRole( 'option', { name: '3D Viewer' } ) ).toBeVisible();
+			await page.keyboard.press( 'Enter' );
+
+			const frame = await canvas( page );
+			await expect( frame.locator( BLOCK[ 0 ] ).getByText( 'Choose a 3D model' ) ).toBeVisible();
+			await expectAccessible( page, 'editor, no model', BLOCK, frame );
+		} );
+
+		test( 'in the editor, with a model and a poster: the preview, and the block sidebar open', async ( { admin, editor, page } ) => {
+			await admin.createNewPost( { title: 'perf3d e2e a11y block editor', content: block.block } );
+			await editor.canvas.locator( BLOCK[ 0 ] ).click();
+			await editor.openDocumentSettingsSidebar();
+			const blockTab = page.getByRole( 'tab', { name: 'Block' } );
+			if ( await blockTab.count() ) {
+				await blockTab.click();
+			}
+			await expect( page.getByRole( 'textbox', { name: 'Alt text' } ) ).toBeVisible();
+
+			const frame = await canvas( page );
+			await expectAccessible( page, 'editor, model and poster', BLOCK, frame );
+			await expectAccessible( page, 'editor, block sidebar', BLOCK_SIDEBAR );
+		} );
+
+		test.describe( 'on the page, as a shopper', () => {
+			test.use( { storageState: { cookies: [], origins: [] } } );
+
+			test( 'before and after "View in 3D"', async ( { page } ) => {
+				await page.goto( path( block.page ) );
+				await expectAccessible( page, 'block before "View in 3D"', BLOCK );
+				await page.locator( '.wp-block-performant-viewer-3d .perf3d-viewer' ).getByRole( 'button', { name: 'View in 3D' } ).click();
+				await loaded( page, '.wp-block-performant-viewer-3d .perf3d-viewer' );
+				await expectAccessible( page, 'block with the viewer loaded', BLOCK );
+			} );
+
+			test( '"View in 3D" is reached with Tab, shows focus and starts with Enter', async ( { page } ) => {
+				await page.goto( path( block.page ) );
+				const button = page.locator( '.wp-block-performant-viewer-3d .perf3d-viewer' ).getByRole( 'button', { name: 'View in 3D' } );
+				await expect( button ).toBeVisible();
+				let reached = false;
+				for ( let i = 0; i < 60 && ! reached; i++ ) {
+					await page.keyboard.press( 'Tab' );
+					reached = await button.evaluate( ( el ) => el === document.activeElement );
+				}
+				expect( reached, '"View in 3D" is reachable with Tab' ).toBe( true );
+				const focus = await button.evaluate( ( el ) => {
+					const style = getComputedStyle( el );
+					return { visible: el.matches( ':focus-visible' ), outline: style.outlineStyle !== 'none' && parseFloat( style.outlineWidth ) > 0, shadow: style.boxShadow !== 'none' };
+				} );
+				expect( focus.visible, 'the browser shows focus' ).toBe( true );
+				expect( focus.outline || focus.shadow, 'focus has an outline or a ring' ).toBe( true );
+				await page.keyboard.press( 'Enter' );
+				await loaded( page, '.wp-block-performant-viewer-3d .perf3d-viewer' );
+			} );
+
+			// P6, the check checked: a poster with no alt text is ours to fix, and the scan names the rule.
+			test( 'self-check: a poster with no alt text is a critical violation', async ( { page } ) => {
+				await page.goto( path( block.page ) );
+				await page.locator( '.wp-block-performant-viewer-3d img' ).evaluate( ( el ) => el.removeAttribute( 'alt' ) );
+				const violations = await scan( page, BLOCK );
+				expect( violations.filter( ( v ) => v.impact === 'critical' ).map( ( v ) => v.id ) ).toContain( 'image-alt' );
+			} );
 		} );
 	} );
 } );
