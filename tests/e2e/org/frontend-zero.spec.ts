@@ -81,9 +81,12 @@ test.describe( 'Front end without a model (SPEC §8)', () => {
 		// a flag), whichever plugin changed. So both states are measured right after one toggle, and
 		// Jetpack's flag, which activating sets and deactivating clears, is cleared both times.
 		const net = wp( 'eval "echo is_multisite() ? \'--network\' : \'\';"' );
+		// WP-Cron is held the same way (#72): the harness stops tagged requests spawning it, and the
+		// events that are due run here, before each state, so neither state measures a site mid-cron.
 		const toggle = ( action: 'activate' | 'deactivate' ) => {
 			wp( `plugin ${ action } performant-3d-viewer ${ net }` );
 			testsCli( 'wp transient delete jetpack_connection_active_plugins_refresh >/dev/null 2>&1 || true' );
+			testsCli( 'wp cron event run --due-now >/dev/null 2>&1 || true' );
 		};
 		try {
 			toggle( 'deactivate' );
@@ -96,6 +99,8 @@ test.describe( 'Front end without a model (SPEC §8)', () => {
 		}
 
 		const all = samples();
+		// The raw log, so a failure can be read from the report alone (#72).
+		await testInfo.attach( 'requests.jsonl', { body: all.map( ( s ) => JSON.stringify( s ) ).join( '\n' ), contentType: 'application/x-ndjson' } );
 		const of = ( state: string, name: string ) => {
 			// The last line for a tag is the page itself, after any redirect.
 			const byTag = new Map( all.filter( ( s ) => s.tag.startsWith( `${ state }:${ name }:` ) ).map( ( s ) => [ s.tag, s ] ) );
@@ -106,6 +111,7 @@ test.describe( 'Front end without a model (SPEC §8)', () => {
 				queryMs: median( runs.map( ( s ) => s.query_ms ) ),
 				requestMs: median( runs.map( ( s ) => s.request_ms ) ),
 				peakKb: Math.round( median( runs.map( ( s ) => s.peak_bytes ) ) / 1024 ),
+				samples: runs.map( ( s ) => s.queries ),
 			};
 		};
 
@@ -118,8 +124,12 @@ test.describe( 'Front end without a model (SPEC §8)', () => {
 		console.log( `Medians of ${ RUNS } runs each:\n${ table.join( '\n' ) }` );
 		await testInfo.attach( 'frontend-zero.md', { body: table.join( '\n' ), contentType: 'text/markdown' } );
 
+		// Every page's medians and samples in each failure message, so it says what moved and where (#72).
+		const detail = results
+			.map( ( { name, on, off } ) => `${ name }: active ${ on.queries } [${ on.samples.join( ', ' ) }], inactive ${ off.queries } [${ off.samples.join( ', ' ) }]` )
+			.join( '; ' );
 		for ( const { name, on, off } of results ) {
-			expect.soft( on.queries, `SPEC §8, +0 queries on ${ urls[ name ] }: ${ on.queries } active, ${ off.queries } inactive` ).toBe( off.queries );
+			expect.soft( on.queries, `SPEC §8, +0 queries on ${ urls[ name ] }: ${ on.queries } active, ${ off.queries } inactive. Query counts, median [samples]: ${ detail }` ).toBe( off.queries );
 		}
 	} );
 

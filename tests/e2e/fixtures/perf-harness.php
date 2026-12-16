@@ -18,6 +18,14 @@ if ( ! defined( 'SAVEQUERIES' ) ) {
 	define( 'SAVEQUERIES', true );
 }
 
+// The spec's own requests (tagged) never spawn WP-Cron, whichever state is measured (#72). WooCommerce
+// schedules action_scheduler_run_queue every minute, so otherwise a spawn (a lock transient written, a
+// loopback to wp-cron.php that then runs alongside) lands on whichever requests fall due, in either
+// state. The spec runs due events with WP-CLI before each state instead, so both start from the same site.
+if ( isset( $_SERVER['HTTP_X_PERF3D_TAG'] ) ) {
+	remove_action( 'init', 'wp_cron' );
+}
+
 add_action(
 	'shutdown',
 	static function (): void {
