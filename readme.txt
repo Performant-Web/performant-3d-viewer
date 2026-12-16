@@ -21,6 +21,10 @@ Performant 3D Viewer for WooCommerce is in development and not yet released.
 
 Developers can change the viewer's attributes with the `perf3d_viewer_attributes` filter.
 
+= Block =
+
+The "3D Viewer" block does the same in the block editor and in block themes: choose a GLB or glTF model from the media library, and optionally a poster image and alt text in the block's settings. The editor shows the poster as a preview; the 3D view is on the published page.
+
 = Third-party libraries =
 
 Everything is served from your own site. Nothing is loaded from a CDN or any outside service.
@@ -39,7 +43,7 @@ WooCommerce is needed for the product gallery and the 3D models box; the shortco
 
 Tested on every release: Storefront, Twenty Twenty-Five and Astra.
 Checked by hand before each release: Oxygen and Elementor.
-If your theme or page builder shows its own product gallery instead of WooCommerce's, add the model with the `[performant_3d_viewer]` shortcode where you want it.
+If your theme or page builder shows its own product gallery instead of WooCommerce's, add the model with the "3D Viewer" block or the `[performant_3d_viewer]` shortcode where you want it.
 Tell us about any theme where the model doesn't appear.
 
 = What happens when I delete the plugin? =
@@ -104,3 +108,4 @@ The "3D models" box shows this instead of its add button when the product has as
 * Docs: a troubleshooting FAQ with an entry for each message a store owner can meet ("3D view unavailable", a refused upload, an upload size limit, the models limit), its cause and fix, and an entry listing the developer filters.
 * New: a started viewer has "Full screen" and "Reset view" buttons. Full screen uses the browser's own full screen, and on iPhone a view that covers the screen. Escape leaves it. "Reset view" turns the model back to its starting view.
 * New: in the product gallery, full screen has "Previous" and "Next" buttons (and the arrow keys, and a swipe on an image) to go through all the product's images and models in gallery order without leaving full screen.
+* New: the "3D Viewer" block, the same viewer as the shortcode, for pages and block themes.
