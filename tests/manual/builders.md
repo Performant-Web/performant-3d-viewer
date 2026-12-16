@@ -1,5 +1,7 @@
 # Builders: the release checklist for Oxygen and Elementor
 
+Phones: see [`devices.md`](devices.md).
+
 Before each release, a person runs these steps on a real site, once with Oxygen and once with Elementor (SPEC §9: "builders in a manual checklist at first"; factory QUALITY §7). Each builder takes about 15 minutes. Automated builder tests come later, once this checklist has run twice. Other builders (Avada, Salient, Flatsome) are added when a user reports them.
 
 Use the store's own Oxygen and Elementor Pro licences. Free Elementor covers steps 3, 5, 6 and 7. Steps 2 and 4 need Elementor Pro's WooCommerce widgets.
