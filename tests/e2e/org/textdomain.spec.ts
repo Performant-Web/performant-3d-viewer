@@ -89,6 +89,8 @@ function englishLiterals( source: string, { skipTranslationCalls = false } = {} 
 	const translationCall = /(?<![\w$.])(?:__|_x|_nx?)\(\s*$/;
 	// A CSS value (a colour, a length with its unit) is not English: '1px solid #ddd' is a border.
 	const cssValue = /#[0-9a-f]{3,8}\b|\b\d+(?:\.\d+)?(?:px|em|rem|%)\b/i;
+	// The argument of querySelector() or querySelectorAll() is a CSS selector ('model-viewer, button'), not English.
+	const selectorCall = /\.querySelectorAll?\(\s*$/;
 	for ( let i = 0; i < source.length; i++ ) {
 		const two = source.slice( i, i + 2 );
 		if ( two === '//' ) {
@@ -103,7 +105,8 @@ function englishLiterals( source: string, { skipTranslationCalls = false } = {} 
 			}
 			const literal = source.slice( i + 1, end );
 			const translated = skipTranslationCalls && translationCall.test( source.slice( Math.max( 0, i - 24 ), i ) );
-			if ( ! translated && ! cssValue.test( literal ) && literal !== 'use strict' && prose.test( literal.replace( /\$\{[^}]*\}/g, ' ' ).trim() ) ) {
+			const selector = selectorCall.test( source.slice( Math.max( 0, i - 24 ), i ) );
+			if ( ! translated && ! selector && ! cssValue.test( literal ) && literal !== 'use strict' && prose.test( literal.replace( /\$\{[^}]*\}/g, ' ' ).trim() ) ) {
 				found.push( literal );
 			}
 			i = end;
@@ -170,7 +173,7 @@ test.describe( 'Translations load on time, in German (QUALITY §3)', () => {
 
 	test( 'the block editor: the inserter finds the block by its German title, and the placeholder is German', async ( { page, admin, editor } ) => {
 		await admin.createNewPost( { title: 'perf3d e2e block editor' } );
-		await editor.openGlobalBlockInserter();
+		await page.getByRole( 'button', { name: 'block inserter' } ).first().click();
 		await page.getByRole( 'searchbox' ).fill( BLOCK_TITLE );
 		await page.getByRole( 'option', { name: BLOCK_TITLE } ).click();
 		const block = editor.canvas.locator( '[data-type="performant/viewer-3d"]' );
@@ -225,7 +228,7 @@ test.describe( 'Every string our scripts show is translatable', () => {
 
 	// P6: the scan finds English in a literal, and passes over comments and code-like strings.
 	test( 'self-check: the scan finds English and passes over the rest', () => {
-		const sample = `// A comment, "not a string".\nconst a = 'Loading the model…'; const b = "Retry";\nconst c = '.perf3d-model__id'; const d = \`perf3d_models[\${ i }][id]\`; /* Some 'quoted text' */ const e = 'model/gltf-binary';`;
+		const sample = `// A comment, "not a string".\nconst a = 'Loading the model…'; const b = "Retry";\nconst c = '.perf3d-model__id'; const d = \`perf3d_models[\${ i }][id]\`; /* Some 'quoted text' */ const e = 'model/gltf-binary'; tour.querySelectorAll( 'model-viewer, button' );`;
 		expect( englishLiterals( sample ) ).toEqual( [ 'Loading the model…', 'Retry' ] );
 	} );
 
