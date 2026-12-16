@@ -178,7 +178,6 @@ check_eslint() { # check_eslint [FILE...]: none means assets/js and blocks
 	# ESLint 9's core formatter is stylish only: a file's path on its own line, its problems indented under it.
 	step eslint eslint.log "node_modules/.bin/eslint ${files:-assets/js blocks}"
 	n=$(grep -cE '^ +[0-9]+:[0-9]+ +(error|warning) ' "$LOGS/eslint.log" || true)
-	cat "$LOGS/eslint.log" | head -150 >&2 # TEMP-DEBUG
 	if [ "$STATUS" = 0 ]; then
 		report PASS ESLint "$what" "$SECS"
 	else
@@ -425,7 +424,8 @@ main() {
 		if [ ${#lintable[@]} -gt 0 ]; then check_phpcs "${lintable[@]}"; else skip PHPCS "no changed PHP files"; fi
 		if [ ${#analysable[@]} -gt 0 ]; then check_phpstan "${analysable[@]}"; else skip PHPStan "no changed files in its paths"; fi
 
-		mapfile -t js < <(printf '%s\n' "${changed[@]}" | grep -E '^(assets/js/[^/]+\.js|blocks/[^/]+/[^/]+\.js)$' || true)
+		# The same paths eslint.config.mjs lints (assets/js and blocks at any depth; assets/vendor is not ours).
+		mapfile -t js < <(printf '%s\n' "${changed[@]}" | grep -E '^(assets/js/.+\.js|blocks/.+\.js)$' | grep -v '^assets/vendor/' || true)
 		if [ ${#js[@]} -gt 0 ]; then check_eslint "${js[@]}"; else skip ESLint "no changed JavaScript"; fi
 
 		if [ ${#php[@]} -eq 0 ]; then
