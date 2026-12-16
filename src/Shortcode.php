@@ -60,10 +60,11 @@ final class Shortcode {
 	/**
 	 * One viewer per model of the current product, in the box's order, each with its own poster and its
 	 * title as alt. '' anywhere but a single product page whose product has models (SPEC §5.1).
+	 * The block with no model chosen prints the same (#83).
 	 *
 	 * @param string $css_class Extra classes for each viewer.
 	 */
-	private static function current_product( string $css_class ): string {
+	public static function current_product( string $css_class = '' ): string {
 		$product_id = (int) get_the_ID();
 		if ( $product_id <= 0 || ! is_singular( 'product' ) || 'product' !== get_post_type( $product_id )
 			|| ! ProductModels::has( $product_id ) ) {
