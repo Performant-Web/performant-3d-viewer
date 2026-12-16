@@ -39,7 +39,7 @@
 				null,
 				el(
 					'div',
-					{ style: { display: 'flex', gap: '8px' } },
+					{ style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
 					choose( posterId ? __( 'Replace poster', 'performant-3d-viewer' ) : __( 'Choose poster', 'performant-3d-viewer' ) ),
 					posterId
 						? el( Button, { variant: 'tertiary', isDestructive: true, onClick: () => onChange( 0 ) }, __( 'Remove poster', 'performant-3d-viewer' ) )
