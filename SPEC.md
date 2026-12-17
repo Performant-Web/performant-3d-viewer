@@ -4,7 +4,7 @@
 | --- | --- |
 | Slug | `performant-3d-viewer` |
 | Status | approved (Mike, 12-12, factory#319) |
-| Last updated | 2026-12-12 |
+| Last updated | 2026-12-16 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (as cm; factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-3d-viewer.md`; data in Performant-Web/plugin-scout |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -26,6 +26,26 @@ Stores selling physical products who already have 3D files (makers, building pro
 ## 4. Competitors and our angle
 The leader (3D Viewer by bPlugins, 9,000+ installs) is maintained and well rated, so this isn't a broken incumbent. **Our angle:** the gallery integration everyone charges for is **free**, with colour that's right and iPhone full screen that works. Small market (about 13k installs across the category). We build it because a real user needs it today, the free tier is small enough to ship fast, and the Pro gate is proven (every competitor sells it).
 
+### Parity with the closest competitor's free version
+
+Read from its wordpress.org page on 2026-12-16 (the description only; the plugin was not installed). **v0.1** rows must each be covered by an issue; **later** rows are not built before the first release; **decide** rows are Mike's (design-guidance 1 and 2: parity where people expect it, and a free version more generous than theirs). Mike's answers are from the planning chat, 2026-12-16 19:09 Toronto (factory#486).
+
+Against **3D Viewer by bPlugins** (2.1.3), free. Its page was read twice on 2026-12-16 with different results: factory#486 recorded it as closed since December 4; a later read showed no closure and a version dated December 8. Check again before our release.
+
+| Their free version | Ours | Where |
+| --- | --- | --- |
+| GLB, glTF, with Draco and KTX2 compression | built | F1, F4 |
+| STL | built for upload and conversion; the panel, gallery, shortcode and block are v0.1 (#26) | F6 |
+| OBJ | later, free (Mike, 12-16) | F7 |
+| STEP, FBX, 3MF and other CAD and mesh formats | **decide**; recommended: stays a Pro candidate. #486 did not list these as free there, so Mike answered without knowing it. He has since said one working file type is enough for the first user: GLB, which is built | Pro candidates |
+| AR: place the model in a room, on Android and iPhone | later: research first (Mike, 12-16); iPhone needs a second file format (USDZ) | §11 decision 6 |
+| Block and shortcode | built | F5 |
+| Elementor widgets | later | from requests; the shortcode works there |
+| WooCommerce: the model as a gallery image, or above, below or instead of the images | built: inside the gallery, mixed with the photos (mixing is paid there) | F2 |
+| Full screen, zoom, poster, lazy loading | built | F2, F3 |
+| Background colour, size, exposure, shadow, environment image | later | from requests; F4's defaults aim to look right without settings |
+| Screenshot and download buttons | later | from requests |
+
 ## 5. Must never
 1. Load any viewer JavaScript or CSS on a page without a model.
 2. Replace, hide or reorder the store's gallery images.
@@ -42,7 +62,10 @@ The leader (3D Viewer by bPlugins, 9,000+ installs) is maintained and well rated
 - **F5 Anywhere:** a block (`performant/viewer-3d`, titled "3D Viewer"; the part of a block name after the slash must start with a letter, or WordPress's block parser won't read it) and a shortcode `[performant_3d_viewer]` for builders that don't render the WooCommerce gallery (Oxygen). Without `id`, on a single product page, the shortcode shows all of the current product's models from the "3D models" box, in the box's order, stacked; anywhere else it prints nothing (#67). The block with no model chosen does the same (#83).
 - **F6 STL:** a default material, in v0.1 (decision 2; moves to v0.2 only if it slips).
 
-**Pro (later, candidates):** a model per variation; hotspots and annotations; STEP/IGES/OBJ/FBX/3MF converted to GLB on upload; poster renders for shop listings and social; downloadable source files gated behind purchase; analytics on model views.
+**After v0.1, free** (Mike, 2026-12-16 19:09 Toronto, factory#486):
+- **F7 OBJ:** shown in the viewer with no paid step, with its MTL file's colours and textures when they are in the media library, and F6's default material when they are not. A missing MTL or texture never breaks the viewer (Must never 5). `<model-viewer>` reads only glTF, so it is converted once at upload as STL is (F6), or loaded another way; its issue decides. Covered by the visual-regression check (Must never 3).
+
+**Pro (later, candidates):** a model per variation; hotspots and annotations; STEP/IGES/FBX/3MF converted to GLB on upload (STEP files carry colours per part, not picture textures, so a converted one keeps its colours); poster renders for shop listings and social; downloadable source files gated behind purchase; analytics on model views.
 
 ## 7. Design
 - Rendering: Google's `<model-viewer>` (bundles three.js), self-hosted, loaded only on product pages with a model, after first interaction.
@@ -82,3 +105,5 @@ Approved with every recommendation accepted. Mike's framing: get it running as t
 3. **Licence:** the plugin is GPLv2 or later; `<model-viewer>` (Apache-2.0) is bundled. Confirm wordpress.org accepts the bundled library before submission (a check, not a blocker for building).
 4. **Pro repo:** later, when v0.1 ships. This repo is the free plugin only.
 5. **The neighbour's site:** a lifetime licence and a case study with his OK. v0.1 tests with public sample models; his GLB files become fixtures later, with permission.
+6. **Free and Pro, re-checked against the leader** (Mike, 2026-12-16 19:09 Toronto, factory#486): OBJ is free, after v0.1 (F7). AR gets a research note later, not a build.
+7. **Textures from CAD tools** (Mike, 2026-12-16 19:10 Toronto, asking for the first user, who suggested STEP, IPT or F3D and "just needs one working file type"): that type is **GLB**, which carries its textures and is in v0.1. IPT and F3D are Autodesk's own formats with no open reader: not supported.
