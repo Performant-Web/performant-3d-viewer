@@ -7,7 +7,7 @@ import { muPlugin } from '../utils/plugin';
 // Every way to change our data refuses anonymous users, the roles without edit_products and missing
 // nonces, and changes nothing (QUALITY §3 security.spec, SPEC §10, #47). Tests only: no permission changes.
 type Role = 'subscriber' | 'contributor' | 'author' | 'shop_manager';
-type Setup = { product: number; model: number; modelUrl: string; users: Record< Role, number > };
+type Setup = { product: number; model: number; stl: number; modelUrl: string; users: Record< Role, number > };
 type Caller = { name: string; api: APIRequestContext; user: number; nonces: Record< string, string > };
 type EntryPoint = { hook: string; kind: 'ajax' | 'admin-post'; action: string };
 
@@ -20,6 +20,8 @@ const fixture = ( args: string, context = '' ) => {
 const stateHash = (): string => fixture( 'state' ).hash;
 
 const PASSWORD = randomBytes( 18 ).toString( 'base64url' );
+// ProductPanel::CONVERT_ACTION: the "Convert again" action and its nonce action.
+const CONVERT_ACTION = 'perf3d_convert_stl';
 let setup: Setup;
 let baseURL: string;
 const callers: Partial< Record< 'anonymous' | Role, Caller > > = {};
@@ -38,7 +40,7 @@ async function logIn( role: Role ): Promise< Caller > {
 	const cookie = decodeURIComponent( ( await api.storageState() ).cookies.find( ( c ) => c.name.startsWith( 'wordpress_logged_in_' ) )?.value ?? '' );
 	// Valid nonces for the caller's own session, the ones core's and WooCommerce's pages would print for them.
 	// One WP-CLI call per user: each call loads WooCommerce, so the spec makes as few as it can.
-	const actions = [ 'wp_rest', 'media-form', `update-post_${ setup.product }`, 'woocommerce_save_data' ];
+	const actions = [ 'wp_rest', 'media-form', `update-post_${ setup.product }`, 'woocommerce_save_data', CONVERT_ACTION ];
 	const nonces = fixture( `nonce ${ setup.users[ role ] } '${ cookie }' '${ actions.join( ',' ) }'` );
 	return { name: role, api, user: setup.users[ role ], nonces };
 }
@@ -122,6 +124,15 @@ function saveProduct( caller: Caller, { coreNonce = true, wooNonce = false } = {
 		form.woocommerce_meta_nonce = nonceFor( caller, 'woocommerce_save_data' );
 	}
 	return caller.api.post( '/wp-admin/post.php', { form, maxRedirects: 0 } );
+}
+
+/** "Convert again" as the caller: the attachment ID in the parameter ProductPanel reads, and the nonce if given. */
+function convertStl( caller: Caller, nonce?: string ): Promise< APIResponse > {
+	const form: Record< string, string | number > = { action: CONVERT_ACTION, attachment: setup.stl };
+	if ( nonce !== undefined ) {
+		form._ajax_nonce = nonce;
+	}
+	return caller.api.post( '/wp-admin/admin-ajax.php', { form, maxRedirects: 0 } );
 }
 
 // A minimal valid file of each format, built here so no fixture is checked in.
@@ -219,6 +230,33 @@ test.describe( 'Security: every way to change our data (QUALITY §3, SPEC §10)'
 		expect( res.status() ).toBe( 302 );
 		expect( res.headers().location ).toContain( `post=${ setup.product }` );
 		expect( fixture( 'state' ).models[ setup.product ] ).toEqual( [ { id: setup.model, poster: 0, after: 1 } ] );
+	} );
+
+	test( 'the STL conversion refuses anonymous users, roles without edit_products and missing nonces, and changes nothing', async () => {
+		const before = stateHash();
+		const problems = await refused( 'anonymous', () => convertStl( callers.anonymous! ) );
+		for ( const role of [ 'subscriber', 'contributor', 'author' ] as const ) {
+			const caller = callers[ role ]!;
+			problems.push( ...( await refused( `${ role } with a nonce`, () => convertStl( caller, nonceFor( caller, CONVERT_ACTION ) ) ) ) );
+			problems.push( ...( await refused( `${ role } without a nonce`, () => convertStl( caller ) ) ) );
+		}
+		problems.push( ...( await refused( 'shop manager without a nonce', () => convertStl( callers.shop_manager! ) ) ) );
+		expect( problems ).toEqual( [] );
+		expect( stateHash() ).toBe( before );
+	} );
+
+	test( 'control: a shop manager with a valid nonce converts the STL, and the state hash changes', async () => {
+		const before = stateHash();
+		const manager = callers.shop_manager!;
+		try {
+			const res = await convertStl( manager, nonceFor( manager, CONVERT_ACTION ) );
+			expect( res.status() ).toBe( 200 );
+			expect( ( await res.json() ).success ).toBe( true );
+			expect( stateHash() ).not.toBe( before );
+		} finally {
+			fixture( `stl-reset ${ setup.stl }` );
+		}
+		expect( stateHash() ).toBe( before );
 	} );
 
 	test( 'uploads: an author (no edit_products) gets core\'s file-type error for .glb, .gltf and .stl, and nothing changes', async () => {
