@@ -3,7 +3,7 @@ import { testsCli } from './utils/debug-log';
 import { press } from './utils/press';
 
 // The "3D Viewer" block (#18): chosen in the editor from the keyboard, the same viewer as the shortcode on the front end.
-let pages: Record< 'block' | 'plain', string >;
+let pages: Record< 'block' | 'stl' | 'plain', string >;
 
 const fixture = ( action: 'setup' | 'teardown' ) =>
 	testsCli( `wp eval-file wp-content/plugins/performant-3d-viewer/tests/e2e/fixtures/block.php ${ action }` );
@@ -110,6 +110,24 @@ test.describe( 'Block', () => {
 		await expectModelLoaded( page );
 	} );
 
+	test( 'an STL is chosen in the editor the same way as a GLB, and its name shows in the preview', async ( { admin, editor, page }, testInfo ) => {
+		test.skip( !! testInfo.project.use.hasTouch, 'The editor flow runs on desktop only.' );
+
+		await admin.createNewPost( { title: 'perf3d e2e block editor stl' } );
+		await editor.canvas.getByRole( 'textbox', { name: 'Add title' } ).focus();
+		await page.keyboard.press( 'End' );
+		await page.keyboard.press( 'Enter' );
+		await page.keyboard.type( '/3D Viewer' );
+		await expect( page.getByRole( 'option', { name: '3D Viewer' } ) ).toBeVisible();
+		await page.keyboard.press( 'Enter' );
+
+		const block = editor.canvas.locator( '[data-type="performant/viewer-3d"]' );
+		await activate( page, block.getByRole( 'button', { name: 'Media Library' } ) );
+		await pickFromLibrary( page, 'perf3d-e2e-block-stl' );
+		await expect( block.locator( 'figcaption' ) ).toHaveText( 'perf3d-e2e-block-stl.stl' );
+		await expect( block.getByText( "isn't ready for 3D view yet" ) ).toHaveCount( 0 );
+	} );
+
 	test.describe( 'as a shopper', () => {
 		test.use( { storageState: { cookies: [], origins: [] } } );
 
@@ -123,6 +141,18 @@ test.describe( 'Block', () => {
 
 			await press( viewer.getByRole( 'button', { name: 'View in 3D' } ), testInfo );
 			await expectModelLoaded( page );
+		} );
+
+		test( 'a published STL block: "View in 3D" loads the GLB made from the STL, from this site', async ( { page }, testInfo ) => {
+			const urls = recordRequests( page );
+			await page.goto( path( pages.stl ) );
+
+			const viewer = page.locator( '.wp-block-performant-viewer-3d .perf3d-viewer' );
+			await press( viewer.getByRole( 'button', { name: 'View in 3D' } ), testInfo );
+			await expectModelLoaded( page );
+			expect( await viewer.locator( 'model-viewer' ).evaluate( ( el ) => ( el as HTMLElement & { src: string } ).src ) ).toMatch( /perf3d-e2e-block-stl\.stl\.glb$/ );
+			const origin = new URL( page.url() ).origin;
+			expect( urls.filter( ( url ) => ! url.startsWith( origin ) ) ).toEqual( [] );
 		} );
 
 		test( 'a page without the block has nothing of ours in its HTML', async ( { page } ) => {
