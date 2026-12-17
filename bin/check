@@ -176,6 +176,7 @@ check_eslint() { # check_eslint [FILE...]: none means assets/js and blocks
 	local files="$*" what="assets/js and blocks" n first
 	[ $# -gt 0 ] && what="$# file(s)"
 	# ESLint 9's core formatter is stylish only: a file's path on its own line, its problems indented under it.
+	# Warnings are counted in n but do not fail the step: ESLint exits non-zero only for errors (no --max-warnings).
 	step eslint eslint.log "node_modules/.bin/eslint ${files:-assets/js blocks}"
 	n=$(grep -cE '^ +[0-9]+:[0-9]+ +(error|warning) ' "$LOGS/eslint.log" || true)
 	if [ "$STATUS" = 0 ]; then
