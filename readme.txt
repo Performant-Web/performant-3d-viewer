@@ -152,6 +152,7 @@ Deleting the plugin removes which models are shown on which products and the GLB
 * Fix: once a model has loaded, its poster image no longer shows behind it, in the page or in full screen. The poster still shows while the model loads and again if it fails.
 * Fix: a model whose gallery slide is out of view when "View in 3D" is pressed now loads, instead of waiting until it scrolls into view.
 * New: users who can edit products can upload GLB, glTF and STL files to the media library; each file is checked by its content.
+* New: the 3D Viewer block lets an editor choose an STL model, as the shortcode and the product gallery already do. An STL that couldn't be converted shows a note in the editor and nothing on the page.
 * New: the plugin works without WooCommerce as a plain 3D viewer through the shortcode; without WooCommerce, users who can edit posts and upload files can upload models. The product gallery and the 3D models box appear when WooCommerce is active.
 * New: an uploaded STL file (binary or ASCII) is converted once to a GLB model beside it, light grey with a default material, for the viewer. The STL itself stays in the media library unchanged. Files over 2,000,000 triangles are not converted (filter `perf3d_stl_max_triangles`).
 * Fix: on an iPhone, full screen from a model slide in the product gallery now covers the screen at once. It used to start one slide-width to the side while the slider eased back, and leaving made the slider glide in.

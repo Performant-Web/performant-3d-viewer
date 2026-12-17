@@ -12,8 +12,10 @@
 	const { useSelect } = wp.data;
 	const { __ } = wp.i18n;
 
-	// The formats the viewer shows: GLB and glTF from Formats::MIME_TYPES (STL waits for F6).
-	const MODEL_TYPES = [ 'model/gltf-binary', 'model/gltf+json' ];
+	// The formats the viewer shows, from Formats::MIME_TYPES (Block::register()): extension => MIME type.
+	const FORMATS = window.perf3dBlockFormats || {};
+	const MODEL_TYPES = Object.values( FORMATS );
+	const ACCEPT = Object.keys( FORMATS ).map( ( ext ) => '.' + ext ).join( ',' );
 
 	/**
 	 * The file name of an attachment, from its URL.
@@ -57,13 +59,18 @@
 
 	function Preview( { model, poster } ) {
 		const name = fileName( model );
+		// An STL the viewer can't show yet: the front end prints nothing for it, so say where to convert it (#94).
+		const notReady = !! model && model.mime_type === FORMATS.stl && model.perf3d_viewable === false;
 		return el(
 			'figure',
 			{ className: 'perf3d-block-preview', style: { margin: 0 } },
 			poster && poster.source_url
 				? el( 'img', { src: poster.source_url, alt: '', style: { display: 'block', width: '100%', height: 'auto' } } )
 				: el( 'div', { 'aria-hidden': true, style: { aspectRatio: '1 / 1', background: '#f0f0f0', border: '1px solid #ddd' } } ),
-			el( 'figcaption', null, name || __( 'Loading…', 'performant-3d-viewer' ) )
+			el( 'figcaption', null, name || __( 'Loading…', 'performant-3d-viewer' ) ),
+			notReady
+				? el( 'p', { className: 'perf3d-block-preview__notice' }, __( 'This STL isn\'t ready for 3D view yet. Open it in the product\'s 3D models box to convert it again.', 'performant-3d-viewer' ) )
+				: null
 		);
 	}
 
@@ -93,7 +100,7 @@
 						].join( ' ' ),
 					},
 					allowedTypes: MODEL_TYPES,
-					accept: '.glb,.gltf',
+					accept: ACCEPT,
 					onSelect: selectModel,
 				} )
 			);
@@ -108,7 +115,7 @@
 				el( MediaReplaceFlow, {
 					mediaId: modelId,
 					allowedTypes: MODEL_TYPES,
-					accept: '.glb,.gltf',
+					accept: ACCEPT,
 					onSelect: selectModel,
 					name: __( 'Replace', 'performant-3d-viewer' ),
 				} )

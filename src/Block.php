@@ -14,10 +14,42 @@ namespace Performant\ThreeDViewer;
 final class Block {
 
 	/**
-	 * Register the block type. Hooked on init.
+	 * Register the block type and the editor's data. Hooked on init.
 	 */
 	public static function register(): void {
-		register_block_type( PERF3D_DIR . '/blocks/viewer-3d' );
+		$type = register_block_type( PERF3D_DIR . '/blocks/viewer-3d' );
+		if ( $type && ! empty( $type->editor_script_handles[0] ) ) {
+			// The editor takes its file types from Formats, not a second list in editor.js (#94).
+			wp_add_inline_script( $type->editor_script_handles[0], 'window.perf3dBlockFormats = ' . (string) wp_json_encode( Formats::MIME_TYPES ) . ';', 'before' );
+		}
+		add_action( 'rest_api_init', array( self::class, 'register_rest_field' ) );
+	}
+
+	/**
+	 * Tells the block editor whether the viewer can show an attachment: false for an STL with no GLB made from it,
+	 * so the editor can say so instead of previewing a model that won't show (#94).
+	 */
+	public static function register_rest_field(): void {
+		register_rest_field(
+			'attachment',
+			'perf3d_viewable',
+			array(
+				'get_callback' => static function ( array $item ): bool {
+					$mime = get_post_mime_type( (int) $item['id'] );
+					if ( Formats::MIME_TYPES['stl'] !== $mime ) {
+						return true;
+					}
+					$metadata = wp_get_attachment_metadata( (int) $item['id'] );
+					return is_array( $metadata ) && ! empty( $metadata[ StlAttachments::META_GLB ] );
+				},
+				'schema'       => array(
+					'description' => __( 'Whether the 3D viewer can show this file.', 'performant-3d-viewer' ),
+					'type'        => 'boolean',
+					'context'     => array( 'view', 'edit' ),
+					'readonly'    => true,
+				),
+			)
+		);
 	}
 
 	/**

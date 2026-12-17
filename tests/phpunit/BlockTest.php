@@ -8,6 +8,7 @@
 namespace Performant\ThreeDViewer\Tests;
 
 use Performant\ThreeDViewer\ProductModels;
+use Performant\ThreeDViewer\StlAttachments;
 use Performant\ThreeDViewer\Viewer;
 use WP_Block_Type_Registry;
 use WP_UnitTestCase;
@@ -123,6 +124,44 @@ class BlockTest extends WP_UnitTestCase {
 		$html = $this->block( $this->attachment( 'model/gltf+json', 'chair.gltf' ) );
 
 		$this->assertStringContainsString( 'Oak chair', html_entity_decode( $html ) );
+	}
+
+	public function test_an_stl_with_a_derived_glb_prints_the_viewer_of_that_glb() {
+		$stl = $this->attachment( 'model/stl', 'part.stl' );
+		wp_update_attachment_metadata( $stl, array( StlAttachments::META_GLB => '2026/12/part.stl.glb' ) );
+
+		$html = $this->block( $stl );
+
+		$this->assertMatchesRegularExpression( '#data-perf3d-src="[^"]*/2026/12/part\.stl\.glb"#', $html );
+		$this->assertTrue( wp_script_is( Viewer::SCRIPT, 'enqueued' ) );
+		$this->assertTrue( wp_style_is( Viewer::STYLE, 'enqueued' ) );
+	}
+
+	public function test_an_stl_whose_conversion_failed_prints_nothing_and_enqueues_nothing() {
+		$stl = $this->attachment( 'model/stl', 'broken.stl' );
+		wp_update_attachment_metadata( $stl, array( StlAttachments::META_ERROR => 'The STL file could not be read' ) );
+
+		$this->assertSame( '', trim( $this->block( $stl ) ) );
+		$this->assert_nothing_enqueued();
+	}
+
+	public function test_the_editor_gets_its_formats_from_formats_including_stl() {
+		$handle = WP_Block_Type_Registry::get_instance()->get_registered( 'performant/viewer-3d' )->editor_script_handles[0];
+		$inline = implode( "\n", (array) wp_scripts()->get_data( $handle, 'before' ) );
+
+		$this->assertStringContainsString( '"stl":"model\\/stl"', $inline );
+		$this->assertStringContainsString( '"glb":"model\\/gltf-binary"', $inline );
+	}
+
+	public function test_the_rest_api_says_whether_an_stl_can_be_viewed() {
+		rest_get_server();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$stl = $this->attachment( 'model/stl', 'part.stl' );
+		$get = static fn() => rest_do_request( new \WP_REST_Request( 'GET', '/wp/v2/media/' . $stl ) )->get_data()['perf3d_viewable'];
+
+		$this->assertFalse( $get() );
+		wp_update_attachment_metadata( $stl, array( StlAttachments::META_GLB => '2026/12/part.stl.glb' ) );
+		$this->assertTrue( $get() );
 	}
 
 	/**
