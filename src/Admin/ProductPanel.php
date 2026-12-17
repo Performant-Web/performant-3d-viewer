@@ -9,6 +9,7 @@ namespace Performant\ThreeDViewer\Admin;
 
 use Performant\ThreeDViewer\Formats;
 use Performant\ThreeDViewer\ProductModels;
+use Performant\ThreeDViewer\StlAttachments;
 use WP_Post;
 
 /**
@@ -28,12 +29,18 @@ final class ProductPanel {
 	public const FIELD_PRESENT = 'perf3d_models_present';
 
 	/**
+	 * The AJAX action (and nonce action) that converts an STL to a GLB again.
+	 */
+	public const CONVERT_ACTION = 'perf3d_convert_stl';
+
+	/**
 	 * Hook into the admin. Plugin::boot() calls this only when is_admin().
 	 */
 	public static function register(): void {
 		add_action( 'add_meta_boxes_product', array( self::class, 'add_meta_box' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue' ) );
 		add_action( 'woocommerce_process_product_meta', array( self::class, 'save' ) );
+		add_action( 'wp_ajax_' . self::CONVERT_ACTION, array( self::class, 'ajax_convert' ) );
 	}
 
 	/**
@@ -105,6 +112,40 @@ final class ProductPanel {
 	}
 
 	/**
+	 * The "Convert again" / "Prepare for 3D view" request: convert, then send the row's new status.
+	 */
+	public static function ajax_convert(): void {
+		if ( ! self::convert_posted() ) {
+			wp_send_json_error( null, 403 );
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- convert_posted() checked the nonce.
+		$id = isset( $_POST['attachment'] ) ? absint( $_POST['attachment'] ) : 0;
+		wp_send_json_success( array( 'error' => self::stl_status( $id )['error'] ) );
+	}
+
+	/**
+	 * Convert the posted STL again, if the nonce and the user's capability allow it.
+	 *
+	 * @return bool Whether it ran.
+	 */
+	public static function convert_posted(): bool {
+		$nonce = isset( $_POST['_ajax_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_ajax_nonce'] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, self::CONVERT_ACTION ) || ! current_user_can( 'edit_products' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown -- WooCommerce's capability.
+			return false;
+		}
+		$id   = isset( $_POST['attachment'] ) ? absint( $_POST['attachment'] ) : 0;
+		$file = get_attached_file( $id );
+		$mime = get_post_mime_type( $id );
+		if ( Formats::MIME_TYPES['stl'] !== $mime || ! is_string( $file ) || ! is_file( $file ) ) {
+			return false;
+		}
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		// Generating the metadata runs StlAttachments::convert(), which replaces any earlier GLB.
+		wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $file ) );
+		return true;
+	}
+
+	/**
 	 * Enqueue the script, the stylesheet and the media frame on the product edit screen only.
 	 */
 	public static function enqueue(): void {
@@ -135,6 +176,11 @@ final class ProductPanel {
 			'after'        => __( 'After image %d', 'performant-3d-viewer' ),
 			'added'        => __( 'Model added.', 'performant-3d-viewer' ),
 			'removed'      => __( 'Model removed.', 'performant-3d-viewer' ),
+			'ajaxUrl'      => admin_url( 'admin-ajax.php' ),
+			'convertNonce' => wp_create_nonce( self::CONVERT_ACTION ),
+			'converting'   => __( 'Preparing the 3D view…', 'performant-3d-viewer' ),
+			'converted'    => __( 'Ready for the 3D view.', 'performant-3d-viewer' ),
+			'convertAgain' => __( 'Convert again', 'performant-3d-viewer' ),
 		);
 		wp_add_inline_script( self::SCRIPT, 'var perf3dProductPanel = ' . wp_json_encode( $strings ) . ';', 'before' );
 	}
@@ -170,9 +216,54 @@ final class ProductPanel {
 			esc_html( $model['poster'] > 0 ? __( 'Change poster', 'performant-3d-viewer' ) : __( 'Choose poster', 'performant-3d-viewer' ) ),
 			esc_html__( 'Remove', 'performant-3d-viewer' )
 		);
+		self::stl_notice( $model['id'], $name_id );
 		echo '<input type="hidden" class="perf3d-model__id" name="' . esc_attr( $field . '[id]' ) . '" value="' . esc_attr( (string) $model['id'] ) . '">';
 		echo '<input type="hidden" class="perf3d-model__poster-id" name="' . esc_attr( $field . '[poster]' ) . '" value="' . esc_attr( (string) $model['poster'] ) . '">';
 		echo '</li>';
+	}
+
+	/**
+	 * Under an STL's row: why it has no GLB and "Convert again", or "Prepare for 3D view" if it was never converted.
+	 *
+	 * @param int    $id      The model's attachment ID.
+	 * @param string $name_id ID of the row's name, which describes the button.
+	 */
+	private static function stl_notice( int $id, string $name_id ): void {
+		$status = self::stl_status( $id );
+		if ( ! $status['button'] ) {
+			return;
+		}
+		printf(
+			'<span class="perf3d-model__stl"><span class="perf3d-model__error"%1$s>%2$s</span> <button type="button" class="button perf3d-model__convert" data-attachment="%3$s" aria-describedby="%4$s">%5$s</button></span>',
+			'' === $status['error'] ? ' hidden' : '',
+			esc_html( $status['error'] ),
+			esc_attr( (string) $id ),
+			esc_attr( $name_id ),
+			esc_html( '' === $status['error'] ? __( 'Prepare for 3D view', 'performant-3d-viewer' ) : __( 'Convert again', 'performant-3d-viewer' ) )
+		);
+	}
+
+	/**
+	 * An STL's conversion status: the error, and whether it needs the button (no GLB). Neither for other files.
+	 *
+	 * @param int $id Attachment ID.
+	 * @return array{error: string, button: bool}
+	 */
+	private static function stl_status( int $id ): array {
+		$mime = $id > 0 ? get_post_mime_type( $id ) : false;
+		if ( Formats::MIME_TYPES['stl'] !== $mime ) {
+			return array(
+				'error'  => '',
+				'button' => false,
+			);
+		}
+		$metadata = wp_get_attachment_metadata( $id );
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		$error    = $metadata[ StlAttachments::META_ERROR ] ?? '';
+		return array(
+			'error'  => is_string( $error ) ? $error : '',
+			'button' => empty( $metadata[ StlAttachments::META_GLB ] ),
+		);
 	}
 
 	/**

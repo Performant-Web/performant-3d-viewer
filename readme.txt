@@ -167,3 +167,4 @@ Deleting the plugin removes which models are shown on which products and the GLB
 * Docs: the readme describes what the plugin does and never does, how to install it, and the screenshots.
 * Docs: a Privacy section in the readme says what the plugin stores and that nothing leaves your site.
 * Docs: a "Showing a model outside the product gallery" section says how to add the block or the shortcode, and what each shortcode attribute does.
+* New: STL models work wherever a GLB does: the "3D models" box, the product gallery and the shortcode show the GLB made from the STL. An STL that couldn't be converted shows why in the box, with a "Convert again" button.

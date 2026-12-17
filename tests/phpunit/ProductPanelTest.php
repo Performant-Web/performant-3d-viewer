@@ -9,7 +9,10 @@ namespace Performant\ThreeDViewer\Tests;
 
 use Performant\ThreeDViewer\Admin\ProductPanel;
 use Performant\ThreeDViewer\ProductModels;
+use Performant\ThreeDViewer\StlAttachments;
 use WP_UnitTestCase;
+
+require_once __DIR__ . '/StlFixtures.php';
 
 /**
  * Covers src/Admin/ProductPanel.php.
@@ -22,6 +25,13 @@ class ProductPanelTest extends WP_UnitTestCase {
 	 * @var int
 	 */
 	private int $product;
+
+	/**
+	 * STL attachments to delete, with their files.
+	 *
+	 * @var int[]
+	 */
+	private array $stls = array();
 
 	public static function set_up_before_class() {
 		parent::set_up_before_class();
@@ -48,7 +58,11 @@ class ProductPanelTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down() {
-		unset( $_POST['perf3d_models'], $_POST[ ProductPanel::FIELD_PRESENT ] );
+		foreach ( $this->stls as $id ) {
+			StlAttachments::delete_glb( $id );
+			wp_delete_attachment( $id, true );
+		}
+		unset( $_POST['perf3d_models'], $_POST[ ProductPanel::FIELD_PRESENT ], $_POST['_ajax_nonce'], $_POST['attachment'] );
 		wp_dequeue_script( ProductPanel::SCRIPT );
 		wp_dequeue_style( ProductPanel::STYLE );
 		set_current_screen( 'front' );
@@ -232,5 +246,75 @@ class ProductPanelTest extends WP_UnitTestCase {
 			$this->assertFalse( wp_script_is( ProductPanel::SCRIPT, 'enqueued' ), $screen );
 			$this->assertFalse( wp_style_is( ProductPanel::STYLE, 'enqueued' ), $screen );
 		}
+	}
+
+	/**
+	 * A real STL upload of a cube; its metadata is set to $meta afterwards.
+	 *
+	 * @param array<string, string> $meta The STL's metadata.
+	 */
+	private function stl( array $meta ): int {
+		wp_get_current_user()->add_cap( 'edit_products' );
+		$path = get_temp_dir() . 'perf3d-panel-' . wp_generate_password( 6, false, false ) . '.stl';
+		file_put_contents( $path, StlFixtures::binary( StlFixtures::cube() ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$id = self::factory()->attachment->create_upload_object( $path, $this->product );
+		wp_delete_file( $path );
+		wp_get_current_user()->remove_cap( 'edit_products' );
+		StlAttachments::delete_glb( $id );
+		wp_update_attachment_metadata( $id, $meta );
+		$this->stls[] = $id;
+		return $id;
+	}
+
+	private function render_with( int $model ): string {
+		ProductModels::set( $this->product, array( array( 'id' => $model ) ) );
+		ob_start();
+		ProductPanel::render( get_post( $this->product ) );
+		return (string) ob_get_clean();
+	}
+
+	public function test_a_failed_stl_row_shows_its_error_and_convert_again() {
+		$html = $this->render_with( $this->stl( array( 'perf3d_glb_error' => 'The STL file could not be read' ) ) );
+
+		$this->assertStringContainsString( '<span class="perf3d-model__error">The STL file could not be read</span>', $html );
+		$this->assertStringContainsString( '>Convert again</button>', $html );
+	}
+
+	public function test_an_stl_never_converted_offers_prepare_and_a_converted_one_nothing() {
+		$this->assertStringContainsString( '>Prepare for 3D view</button>', $this->render_with( $this->stl( array() ) ) );
+
+		$html = $this->render_with( $this->stl( array( 'perf3d_glb' => 'a.stl.glb' ) ) );
+		$this->assertStringNotContainsString( 'perf3d-model__convert', $html );
+	}
+
+	public function test_convert_again_needs_the_nonce_and_the_capability() {
+		$stl  = $this->stl( array( 'perf3d_glb_error' => 'The STL file could not be read' ) );
+		$user = wp_get_current_user();
+
+		$_POST['attachment']  = (string) $stl;
+		$_POST['_ajax_nonce'] = 'wrong';
+		$user->add_cap( 'edit_products' );
+		$this->assertFalse( ProductPanel::convert_posted() );
+
+		$_POST['_ajax_nonce'] = wp_create_nonce( ProductPanel::CONVERT_ACTION );
+		$user->remove_cap( 'edit_products' );
+		if ( is_multisite() ) {
+			revoke_super_admin( $user->ID );
+		}
+		$this->assertFalse( ProductPanel::convert_posted() );
+		$this->assertSame( array( 'perf3d_glb_error' => 'The STL file could not be read' ), wp_get_attachment_metadata( $stl ) );
+	}
+
+	public function test_convert_again_converts_the_stl() {
+		$stl = $this->stl( array( 'perf3d_glb_error' => 'The STL file could not be read' ) );
+		wp_get_current_user()->add_cap( 'edit_products' );
+		$_POST['attachment']  = (string) $stl;
+		$_POST['_ajax_nonce'] = wp_create_nonce( ProductPanel::CONVERT_ACTION );
+
+		$this->assertTrue( ProductPanel::convert_posted() );
+		$meta = wp_get_attachment_metadata( $stl );
+		$this->assertArrayHasKey( 'perf3d_glb', $meta );
+		$this->assertArrayNotHasKey( 'perf3d_glb_error', $meta );
+		$this->assertFileExists( path_join( wp_get_upload_dir()['basedir'], $meta['perf3d_glb'] ) );
 	}
 }

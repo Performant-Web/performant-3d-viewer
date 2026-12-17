@@ -5,11 +5,14 @@
  * Setup copies each fixture model into uploads, makes its attachment directly, and a page per model whose
  * shortcode prints Viewer::render() with the viewer's real defaults (no poster). It prints the pages' URLs as JSON.
  * `BoxTextured-gltf` is the same box as a self-contained .gltf (#84), keyed by name; the others are GLBs.
+ * The STL gets its metadata generated, so StlAttachments makes the GLB the viewer shows (#26).
  *
  * @package Performant\ThreeDViewer
  */
 
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals -- runs in wp eval-file's scope, test-only.
+
+require_once ABSPATH . 'wp-admin/includes/image.php';
 
 $perf3d_marker = 'perf3d_e2e_visual';
 
@@ -31,6 +34,7 @@ $perf3d_fixtures = array(
 	'BoxTextured-gltf'            => 'BoxTextured.gltf',
 	'BoxTextured-ktx2'            => 'BoxTextured-ktx2.glb',
 	'MetalRoughSpheresNoTextures' => 'MetalRoughSpheresNoTextures.glb',
+	'ChamferCube'                 => 'ChamferCube.stl',
 );
 
 foreach ( $perf3d_fixtures as $perf3d_name => $perf3d_source ) {
@@ -42,12 +46,15 @@ foreach ( $perf3d_fixtures as $perf3d_name => $perf3d_source ) {
 	$perf3d_model = wp_insert_attachment(
 		array(
 			'post_title'     => $perf3d_name,
-			'post_mime_type' => 'gltf' === $perf3d_ext ? 'model/gltf+json' : 'model/gltf-binary',
+			'post_mime_type' => array( 'gltf' => 'model/gltf+json', 'stl' => 'model/stl' )[ $perf3d_ext ] ?? 'model/gltf-binary',
 			'post_status'    => 'inherit',
 			'guid'           => $perf3d_uploads['url'] . '/' . basename( $perf3d_file ),
 		),
 		$perf3d_file
 	);
+	if ( 'stl' === $perf3d_ext ) {
+		wp_update_attachment_metadata( $perf3d_model, wp_generate_attachment_metadata( $perf3d_model, $perf3d_file ) );
+	}
 	update_post_meta( $perf3d_model, $perf3d_marker, 1 );
 
 	$perf3d_page = wp_insert_post(

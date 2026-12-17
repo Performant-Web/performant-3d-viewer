@@ -6,7 +6,8 @@ import { testsCli } from './utils/debug-log';
 // from a fixed camera, compared with the committed baselines in visual.spec.ts-snapshots/. A change to how a
 // model renders fails here. To accept one on purpose, regenerate the baselines in the dev image with
 // --update-snapshots and show the before and after images in the PR.
-const MODELS = [ 'Box', 'Box-draco', 'BoxTextured', 'BoxTextured-gltf', 'BoxTextured-ktx2', 'MetalRoughSpheresNoTextures' ] as const;
+// ChamferCube is an STL: the viewer shows the GLB StlAttachments made from it, with its default material (#26).
+const MODELS = [ 'Box', 'Box-draco', 'BoxTextured', 'BoxTextured-gltf', 'BoxTextured-ktx2', 'MetalRoughSpheresNoTextures', 'ChamferCube' ] as const;
 type Name = ( typeof MODELS )[ number ];
 
 // The baseline each model is compared with. BoxTextured-gltf is the same box as a self-contained .gltf (#84): it
@@ -29,7 +30,14 @@ const path = ( url: string ) => {
 type ModelViewer = HTMLElement & {
 	loaded: boolean;
 	jumpCameraToGoal(): void;
-	model: { materials: { pbrMetallicRoughness: { baseColorTexture: { setTexture( texture: null ): void } } }[] };
+	model: {
+		materials: {
+			pbrMetallicRoughness: {
+				baseColorTexture: { setTexture( texture: null ): void };
+				setBaseColorFactor( rgba: [ number, number, number, number ] ): void;
+			};
+		}[];
+	};
 };
 
 const nextFrames = ( viewer: Locator ) =>
@@ -129,5 +137,19 @@ test.describe( 'Visual regression', () => {
 		const baseline = fs.readFileSync( testInfo.snapshotPath( 'BoxTextured.png' ) );
 
 		expect( await diffRatio( page, baseline, untextured ) ).toBeGreaterThan( 0.05 );
+	} );
+
+	test( 'ChamferCube shows the STL default material: the baseline differs from the same cube in red', async ( { page }, testInfo ) => {
+		const viewer = await openViewer( page, 'ChamferCube' );
+		await viewer.evaluate( ( el ) => {
+			for ( const material of ( el as ModelViewer ).model.materials ) {
+				material.pbrMetallicRoughness.setBaseColorFactor( [ 1, 0, 0, 1 ] );
+			}
+		} );
+		await nextFrames( viewer );
+		const red = await viewer.screenshot( { animations: 'disabled' } );
+		const baseline = fs.readFileSync( testInfo.snapshotPath( 'ChamferCube.png' ) );
+
+		expect( await diffRatio( page, baseline, red ) ).toBeGreaterThan( 0.05 );
 	} );
 } );

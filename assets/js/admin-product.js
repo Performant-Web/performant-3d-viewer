@@ -147,6 +147,37 @@
 		speak( settings.removed );
 	}
 
+	// An STL without a GLB: convert it again on the server, then show the new error, or none.
+	function convert( button ) {
+		const error = button.parentElement.querySelector( '.perf3d-model__error' );
+		const body = new FormData();
+		body.append( 'action', 'perf3d_convert_stl' );
+		body.append( '_ajax_nonce', settings.convertNonce );
+		body.append( 'attachment', button.dataset.attachment );
+		button.disabled = true;
+		speak( settings.converting );
+		window.fetch( settings.ajaxUrl, { method: 'POST', body, credentials: 'same-origin' } )
+			.then( ( response ) => response.json() )
+			.then( ( result ) => {
+				const message = result && result.success ? result.data.error : '';
+				if ( result && result.success && ! message ) {
+					button.parentElement.remove();
+					speak( settings.converted );
+					return;
+				}
+				if ( message ) {
+					error.textContent = message;
+					error.hidden = false;
+					button.textContent = settings.convertAgain;
+					speak( message );
+				}
+				button.disabled = false;
+			} )
+			.catch( () => {
+				button.disabled = false;
+			} );
+	}
+
 	addButton.addEventListener( 'click', openModelFrame );
 	list.addEventListener( 'click', ( event ) => {
 		const row = event.target.closest( '.perf3d-model' );
@@ -154,6 +185,8 @@
 			openPosterFrame( row );
 		} else if ( event.target.closest( '.perf3d-model__remove' ) ) {
 			removeRow( row );
+		} else if ( event.target.closest( '.perf3d-model__convert' ) ) {
+			convert( event.target.closest( '.perf3d-model__convert' ) );
 		}
 	} );
 	// The images may have changed since the page loaded: refresh the choices before the list opens.

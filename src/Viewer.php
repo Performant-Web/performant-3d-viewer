@@ -16,14 +16,14 @@ final class Viewer {
 	public const STYLE  = 'perf3d-viewer';
 
 	/**
-	 * Formats the viewer shows today. STL waits for F6.
+	 * Formats the viewer shows. An STL shows as the GLB made from it at upload (StlAttachments, F6).
 	 */
-	private const SUPPORTED = array( 'glb', 'gltf' );
+	private const SUPPORTED = array( 'glb', 'gltf', 'stl' );
 
 	/**
 	 * The markup for one model, and the loader and stylesheet enqueued for this request.
 	 *
-	 * @param int                  $model_id Attachment ID of a GLB or glTF file.
+	 * @param int                  $model_id Attachment ID of a GLB, glTF or converted STL file.
 	 * @param array<string, mixed> $args     poster (image attachment ID), alt (default: the model's title), class,
 	 *                                       poster_html (markup that replaces the poster; the caller escapes it).
 	 * @return string The markup, or '' when the attachment isn't a model the viewer shows.
@@ -78,6 +78,7 @@ final class Viewer {
 
 	/**
 	 * The model file's URL, or '' when the attachment isn't a format the viewer shows.
+	 * For an STL, the URL of the GLB made from it, or '' when there is none (a failed or missing conversion).
 	 *
 	 * @param int $model_id Attachment ID.
 	 */
@@ -89,7 +90,21 @@ final class Viewer {
 		if ( ! in_array( $extension, self::SUPPORTED, true ) ) {
 			return '';
 		}
-		return (string) wp_get_attachment_url( $model_id );
+		return 'stl' === $extension ? self::derived_glb_url( $model_id ) : (string) wp_get_attachment_url( $model_id );
+	}
+
+	/**
+	 * The URL of the GLB StlAttachments made from an STL, or ''.
+	 *
+	 * @param int $model_id Attachment ID of an STL.
+	 */
+	private static function derived_glb_url( int $model_id ): string {
+		$metadata = wp_get_attachment_metadata( $model_id );
+		$glb      = is_array( $metadata ) ? ( $metadata[ StlAttachments::META_GLB ] ?? '' ) : '';
+		if ( ! is_string( $glb ) || '' === $glb ) {
+			return '';
+		}
+		return trailingslashit( wp_get_upload_dir()['baseurl'] ) . ltrim( $glb, '/' );
 	}
 
 	/**
