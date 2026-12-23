@@ -85,6 +85,14 @@ in_stack() {
 	dev shell "$1" </dev/null
 }
 
+# WP-CLI as the web server user, for the scripts in_stack runs, with 512M as the e2e
+# tests' own WP-CLI has (#38): with WooCommerce a plain `wp` call passes the CLI's 128M
+# on the dev image, and the fatal failed every run's debug.log check, skipped the
+# budget and left the browser tests without a site URL (#180). The image's WP-CLI is
+# a phar, which ignores WP_CLI_PHP_ARGS, so the limit goes to php -d.
+# shellcheck disable=SC2016 # expands inside the stack
+WP_WWW='runuser -u www-data -- php -d memory_limit=512M "$(command -v wp)"'
+
 # Container paths to repo paths, so file:line is clickable.
 relpaths() {
 	sed -e "s#$PLUGIN/##g"
@@ -200,7 +208,8 @@ check_phpunit() {
 	cmd="$env vendor/bin/phpunit --colors=never"
 	[ -n "$filter" ] && cmd="$cmd --filter '$filter'"
 	step phpunit "$log" "$cmd"
-	counts="$(grep -E '^(OK \(|Tests: |No tests executed)' "$LOGS/$log" | tail -n1)"
+	# || true as in check_e2e: a fatal before PHPUnit's result line must still be reported.
+	counts="$(grep -E '^(OK \(|Tests: |No tests executed)' "$LOGS/$log" | tail -n1)" || true
 	# The WordPress test suite says so when WP_MULTISITE took.
 	if [[ "$env" == *WP_MULTISITE=1* ]] && ! grep -q 'Running as multisite' "$LOGS/$log"; then
 		report FAIL "$name" "didn't run as multisite" "$SECS"
@@ -248,13 +257,17 @@ check_e2e() {
 	fi
 	# PHPUnit runs as root and can be the first to make these folders; the specs write
 	# there as the web server user, and fail when they can't (performant-cron-manager#346).
+	# With 128M, `wp option get home` was a fatal error, so WP_BASE_URL was empty, global
+	# setup waited on localhost:8889 and the nightly ran no spec at all (#180).
 	step playwright playwright.log "rm -rf /tmp/perfcron-e2e && mkdir -p /tmp/perfcron-e2e && chown www-data /tmp/perfcron-e2e &&
 		mkdir -p /var/www/html/wp-content/mu-plugins /var/www/html/wp-content/uploads &&
 		chown -R www-data:www-data /var/www/html/wp-content/mu-plugins /var/www/html/wp-content/uploads &&
 		runuser -u www-data -- env HOME=/tmp/perfcron-e2e WP_ARTIFACTS_PATH=/tmp/perfcron-e2e \
-			WP_BASE_URL=\"\$(runuser -u www-data -- wp option get home)\" PERF3D_WP_ROOT=/var/www/html PERFCRON_BROWSER_CHANNEL=chromium \
+			WP_BASE_URL=\"\$($WP_WWW option get home)\" PERF3D_WP_ROOT=/var/www/html PERFCRON_BROWSER_CHANNEL=chromium \
 			node_modules/.bin/playwright test --reporter=list ${CI:+--retries=1} ${E2E_OPTIONS:-} $specs"
-	counts="$(grep -E '^ *[0-9]+ (passed|failed|flaky|skipped)' "$LOGS/playwright.log" | sed 's/^ *//; s/ (.*//' | paste -sd, - | sed 's/,/, /g')"
+	# || true: a run that stops before its results (global setup failed) has no count line,
+	# and grep's exit under pipefail would end bin/check before its summary (#180).
+	counts="$(grep -E '^ *[0-9]+ (passed|failed|flaky|skipped)' "$LOGS/playwright.log" | sed 's/^ *//; s/ (.*//' | paste -sd, - | sed 's/,/, /g')" || true
 	e2e_ci_details
 	if [ "$STATUS" = 0 ]; then
 		report PASS Playwright "$what: ${counts:-done}" "$SECS"
@@ -286,13 +299,13 @@ check_budget() {
 	local line mem=${BUDGET_MEMORY_LIMIT:-512M} why
 	[[ "$mem" =~ ^[0-9]+[KMG]?$ ]] || die "BUDGET_MEMORY_LIMIT='$mem' isn't a PHP size like 512M"
 	# shellcheck disable=SC2016 # expands inside the stack
-	if ! in_stack 'runuser -u www-data -- wp help profile' >/dev/null 2>&1; then
+	if ! in_stack "$WP_WWW help profile" >/dev/null 2>&1; then
 		skip Budget "wp profile isn't in this image yet"
 		return 0
 	fi
 	# shellcheck disable=SC2016 # expands inside the stack
 	step budget budget.log 'set -e
-		w() { runuser -u www-data -- wp "$@"; }
+		w() { '"$WP_WWW"' "$@"; }
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
 		nothing() { echo "measured nothing: $1" >&2; exit 3; }
 		queries() {
@@ -342,7 +355,7 @@ check_plugin_check() {
 	fi
 	# shellcheck disable=SC2016 # expands inside the stack
 	step plugin-check plugin-check.log 'set -e
-		w() { runuser -u www-data -- wp "$@"; }
+		w() { '"$WP_WWW"' "$@"; }
 		P=/var/www/html/wp-content/plugins
 		D=$P/performant-3d-viewer-dist
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
