@@ -234,7 +234,8 @@ test.describe( 'axe-core: no serious or critical violation in what we print (QUA
 		} );
 
 		test( 'in the editor, with a model and a poster: the preview, and the block sidebar open', async ( { admin, editor, page } ) => {
-			await admin.createNewPost( { title: 'perf3d e2e a11y block editor', content: block.block } );
+			await admin.createNewPost( { title: 'perf3d e2e a11y block editor' } );
+			await editor.insertBlock( { name: 'performant/viewer-3d', attributes: { modelId: block.box, posterId: block.poster, alt: 'A blue box' } } );
 			await editor.canvas.locator( BLOCK[ 0 ] ).click();
 			await editor.openDocumentSettingsSidebar();
 			const blockTab = page.getByRole( 'tab', { name: 'Block' } );
@@ -263,13 +264,15 @@ test.describe( 'axe-core: no serious or critical violation in what we print (QUA
 				await expect( page.locator( '.media-modal:visible' ) ).toBeHidden();
 			};
 
-			await admin.createNewPost( { title: 'perf3d e2e a11y block editor', content: '<!-- wp:performant/viewer-3d /-->' } );
+			await admin.createNewPost( { title: 'perf3d e2e a11y block editor' } );
+			await editor.insertBlock( { name: 'performant/viewer-3d' } );
 			const placeholder = editor.canvas.locator( BLOCK[ 0 ] );
 			await expect( placeholder.getByText( 'Choose a 3D model' ) ).toBeVisible();
 			await placeholder.click( { position: { x: 5, y: 5 } } );
 			await tabToAndOpen( placeholder.getByRole( 'button', { name: 'Media Library' } ) );
 
-			await admin.createNewPost( { title: 'perf3d e2e a11y block editor', content: block.block } );
+			await admin.createNewPost( { title: 'perf3d e2e a11y block editor' } );
+			await editor.insertBlock( { name: 'performant/viewer-3d', attributes: { modelId: block.box, posterId: block.poster, alt: 'A blue box' } } );
 			await editor.canvas.locator( BLOCK[ 0 ] ).click();
 			await editor.openDocumentSettingsSidebar();
 			const blockTab = page.getByRole( 'tab', { name: 'Block' } );
