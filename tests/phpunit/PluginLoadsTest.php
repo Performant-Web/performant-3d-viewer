@@ -58,6 +58,38 @@ class PluginLoadsTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_a_plain_front_end_page_does_not_declare_compatibility() {
+		// SPEC §8, #184: declaring makes WooCommerce build its feature list, one query on every page without a model.
+		$this->assertFalse( Plugin::needs_compatibility_declaration() );
+	}
+
+	public function test_admin_ajax_rest_and_cron_requests_declare_compatibility() {
+		set_current_screen( 'dashboard' );
+		$this->assertTrue( Plugin::needs_compatibility_declaration() );
+		set_current_screen( 'front' );
+
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		$this->assertTrue( Plugin::needs_compatibility_declaration() );
+		remove_filter( 'wp_doing_ajax', '__return_true' );
+
+		add_filter( 'wp_doing_cron', '__return_true' );
+		$this->assertTrue( Plugin::needs_compatibility_declaration() );
+		remove_filter( 'wp_doing_cron', '__return_true' );
+
+		// REST_REQUEST isn't defined until after init, so the URL tells: pretty permalinks, then plain.
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : null;
+		try {
+			$_SERVER['REQUEST_URI'] = '/' . rest_get_url_prefix() . '/wc/v3/products';
+			$this->assertTrue( Plugin::needs_compatibility_declaration() );
+			$_SERVER['REQUEST_URI'] = '/';
+			$_GET['rest_route']     = '/wc/v3/products';
+			$this->assertTrue( Plugin::needs_compatibility_declaration() );
+		} finally {
+			unset( $_GET['rest_route'] );
+			$_SERVER['REQUEST_URI'] = $uri ?? '';
+		}
+	}
+
 	public function test_declaring_compatibility_without_woocommerce_does_nothing() {
 		// The shortcode works without WooCommerce: no FeaturesUtil, no notice, no error.
 		$this->assertFalse( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class, false ) );

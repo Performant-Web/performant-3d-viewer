@@ -149,6 +149,7 @@ Deleting the plugin removes which models are shown on which products and the GLB
 * New: models show in the WooCommerce product gallery, mixed with the product's images at the places you chose, each with its own thumbnail. The 3D viewer loads only when a shopper opens it. The lightbox shows the model's poster for now.
 * Fix: on a variable product whose gallery starts with a model, choosing a variation shows its image in the main image's slide and thumbnail, and "Clear" restores it, as without the plugin. The model slide stays as it is.
 * New: WooCommerce lists the plugin as compatible with the cart and checkout blocks, and the Plugins screen shows which WooCommerce versions it supports.
+* Fix: pages without a 3D model no longer run an extra database query for WooCommerce's compatibility list.
 * Fix: once a model has loaded, its poster image no longer shows behind it, in the page or in full screen. The poster still shows while the model loads and again if it fails.
 * Fix: a model whose gallery slide is out of view when "View in 3D" is pressed now loads, instead of waiting until it scrolls into view.
 * New: users who can edit products can upload GLB, glTF and STL files to the media library; each file is checked by its content.

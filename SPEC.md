@@ -86,7 +86,7 @@ Against **3D Viewer by bPlugins** (2.1.3), free. Its page was read twice on 2026
 
 ## 9. Compatibility and tests
 - WordPress oldest-supported, most-common and newest (as cm); WooCommerce current and one back; HPOS on.
-- HPOS and block checkout declared compatible.
+- HPOS and block checkout declared compatible, on the admin, AJAX, REST, WP-CLI and cron requests that read the declaration, not on a shopper's page: declaring makes WooCommerce build its feature list, one query on every page without a model (§8).
 - Themes in e2e: Storefront, Twenty Twenty-Five (block theme), Astra; builders in a manual checklist at first: Oxygen (the neighbour), Elementor.
 - Playwright: Chromium plus **WebKit** (iPhone Safari behaviour), at mobile and desktop sizes.
 - **Visual regression:** fixed GLB test models (including a textured one) rendered to images and compared on every PR (Must never 3).
