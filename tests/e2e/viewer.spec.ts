@@ -120,13 +120,29 @@ test.describe( 'Viewer', () => {
 		const viewer = page.locator( '.perf3d-viewer model-viewer' );
 		await expect( viewer ).toHaveCount( 1 );
 		expect( await viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ) ).toBe( false );
-		expect( await poster.evaluate( ( img ) => getComputedStyle( img ).visibility ) ).toBe( 'visible' );
+		await expect( poster ).toHaveCSS( 'visibility', 'visible' );
 		await expect( container ).not.toHaveClass( /\bis-loaded\b/ );
 
 		release();
 		await expectModelLoaded( page );
 		await expect( container ).toHaveClass( /\bis-loaded\b/ );
-		expect( await poster.evaluate( ( img ) => getComputedStyle( img ).visibility ) ).toBe( 'hidden' );
+		await expect( poster ).toHaveCSS( 'visibility', 'hidden' );
+	} );
+
+	// SPEC §5.5: a viewer that fails after it has loaded must not leave the poster hidden behind the error text.
+	test( 'a viewer that fails after loading shows the poster and "3D view unavailable" again', async ( { page }, testInfo ) => {
+		await page.goto( path( pages.box ) );
+		await press( page.getByRole( 'button', { name: 'View in 3D' } ), testInfo );
+		const viewer = await expectModelLoaded( page );
+		const container = page.locator( '.perf3d-viewer' );
+		await expect( container ).toHaveClass( /\bis-loaded\b/ );
+
+		await viewer.evaluate( ( el ) => el.dispatchEvent( new Event( 'error' ) ) );
+
+		await expect( container ).not.toHaveClass( /\bis-loaded\b/ );
+		await expect( container ).toHaveClass( /\bis-failed\b/ );
+		await expect( page.locator( 'img.perf3d-viewer__poster' ) ).toHaveCSS( 'visibility', 'visible' );
+		await expect( page.getByText( '3D view unavailable' ) ).toBeVisible();
 	} );
 
 	test( 'Tab reaches the button and Enter starts the viewer', async ( { page } ) => {
