@@ -135,8 +135,12 @@ test.describe( 'Full screen in the product gallery', () => {
 				for ( let i = 0; i < 10 && ! ( await isActive( page, 'Full screen' ) ); i++ ) {
 					await page.keyboard.press( 'Tab' );
 				}
+				await expect( button( page, 'Full screen' ) ).toBeFocused();
 				await page.keyboard.press( 'Enter' );
 				await expect.poll( () => inFullScreen( page ) ).toBe( true );
+				// fullscreen.js moves focus to the model once full screen is on; ArrowRight must not race that move.
+				const model = box( page ).locator( ':scope > model-viewer' );
+				await expect.poll( () => model.evaluate( ( el ) => el === document.activeElement || el.contains( document.activeElement ) ) ).toBe( true );
 
 				await page.keyboard.press( 'ArrowRight' );
 				await expect( shown( page ) ).toHaveAttribute( 'src', ( await largeImage( page, 2 ) )! );
