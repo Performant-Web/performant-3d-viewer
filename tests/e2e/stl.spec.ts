@@ -5,7 +5,7 @@ import { testsCli } from './utils/debug-log';
 import { press } from './utils/press';
 
 // STL models everywhere a GLB works (#26): the viewer shows the GLB StlAttachments made from the STL at upload.
-type Fixture = { page: string; product: number; productUrl: string; glb: string };
+type Fixture = { page: string; product: number; productUrl: string; convert: number; glb: string };
 let ids: Fixture;
 
 const fixture = ( action: 'setup' | 'teardown' ) =>
@@ -82,14 +82,32 @@ test.describe( 'STL', () => {
 		const slide = page.locator( '.woocommerce-product-gallery__image.perf3d-slide' );
 		await expect( slide ).toHaveCount( 1 );
 		await expect( slide.locator( 'img[src*="perf3d-e2e-stl-poster"]' ) ).toHaveCount( 1 );
-		// With the theme's slider, show the model's slide first; without it, the slides are all on the page.
+		// The gallery is the main image plus the STL's poster slide: two thumbnails, and the STL's is the second.
 		const thumbs = page.locator( '.woocommerce-product-gallery .flex-control-thumbs img' );
-		if ( ( await thumbs.count() ) > 1 ) {
-			await thumbs.nth( 1 ).click();
-			await expect( slide ).toHaveClass( /flex-active-slide/ );
-		}
+		await expect( thumbs ).toHaveCount( 2 );
+		await thumbs.nth( 1 ).click();
+		await expect( slide ).toHaveClass( /flex-active-slide/ );
 		await slide.getByRole( 'button', { name: 'View in 3D' } ).click();
 		const viewer = await expectLoaded( page, slide );
 		expect( ( await viewer.evaluate( ( el ) => ( el as HTMLElement & { src: string } ).src ) ).endsWith( `${ name }.stl.glb` ) ).toBe( true );
+	} );
+
+	test( 'a refused "Prepare for 3D view" says so and leaves the button usable', async ( { page, admin }, testInfo ) => {
+		test.skip( testInfo.project.name !== 'chrome', 'The admin side is desktop only' );
+		await page.route( '**/wp-admin/admin-ajax.php', ( route ) => {
+			if ( route.request().postData()?.includes( 'perf3d_convert_stl' ) ) {
+				return route.fulfill( { status: 403, contentType: 'application/json', body: '{"success":false}' } );
+			}
+			return route.continue();
+		} );
+		await admin.visitAdminPage( 'post.php', `post=${ ids.convert }&action=edit` );
+		const button = page.locator( '#perf3d_models .perf3d-model__convert' );
+		await expect( button ).toHaveCount( 1 );
+		await button.click();
+		const error = page.locator( '#perf3d_models .perf3d-model__error' );
+		await expect( error ).toBeVisible();
+		await expect( error ).toHaveText( 'Could not convert the file. Reload the page and try again.' );
+		await expect( error ).toHaveAttribute( 'aria-live', 'polite' );
+		await expect( button ).toBeEnabled();
 	} );
 } );

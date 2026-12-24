@@ -276,7 +276,7 @@ class ProductPanelTest extends WP_UnitTestCase {
 	public function test_a_failed_stl_row_shows_its_error_and_convert_again() {
 		$html = $this->render_with( $this->stl( array( 'perf3d_glb_error' => 'The STL file could not be read' ) ) );
 
-		$this->assertStringContainsString( '<span class="perf3d-model__error">The STL file could not be read</span>', $html );
+		$this->assertStringContainsString( '<span class="perf3d-model__error" aria-live="polite">The STL file could not be read</span>', $html );
 		$this->assertStringContainsString( '>Convert again</button>', $html );
 	}
 

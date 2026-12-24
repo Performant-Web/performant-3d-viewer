@@ -147,9 +147,17 @@
 		speak( settings.removed );
 	}
 
+	// Shown in the row's aria-live error line, so a failed request says what to do, not nothing.
+	function showConvertError( button, message ) {
+		const error = button.parentElement.querySelector( '.perf3d-model__error' );
+		error.textContent = message;
+		error.hidden = false;
+		button.disabled = false;
+		speak( message );
+	}
+
 	// An STL without a GLB: convert it again on the server, then show the new error, or none.
 	function convert( button ) {
-		const error = button.parentElement.querySelector( '.perf3d-model__error' );
 		const body = new FormData();
 		body.append( 'action', 'perf3d_convert_stl' );
 		body.append( '_ajax_nonce', settings.convertNonce );
@@ -159,23 +167,20 @@
 		window.fetch( settings.ajaxUrl, { method: 'POST', body, credentials: 'same-origin' } )
 			.then( ( response ) => response.json() )
 			.then( ( result ) => {
-				const message = result && result.success ? result.data.error : '';
-				if ( result && result.success && ! message ) {
+				// A refused request (403) comes back as success: false, with no data.
+				if ( ! result || ! result.success ) {
+					throw new Error( 'convert refused' );
+				}
+				const message = result.data && result.data.error;
+				if ( ! message ) {
 					button.parentElement.remove();
 					speak( settings.converted );
 					return;
 				}
-				if ( message ) {
-					error.textContent = message;
-					error.hidden = false;
-					button.textContent = settings.convertAgain;
-					speak( message );
-				}
-				button.disabled = false;
+				button.textContent = settings.convertAgain;
+				showConvertError( button, message );
 			} )
-			.catch( () => {
-				button.disabled = false;
-			} );
+			.catch( () => showConvertError( button, settings.convertFailed ) );
 	}
 
 	addButton.addEventListener( 'click', openModelFrame );
