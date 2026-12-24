@@ -52,7 +52,7 @@ function german( on: boolean ): void {
 				`sed ${ TRANSLATIONS.map( ( [ id, str ] ) => `-e '/^msgid "${ id }"$/{n;s/^msgstr ""$/msgstr "${ str }"/;}'` ).join( ' ' ) } ${ POT } > ${ PO } && ` +
 				`${ TRANSLATIONS.map( ( [ , str ] ) => `grep -q '^msgstr "${ str }"$' ${ PO }` ).join( ' && ' ) } && ` +
 				// The editor's script reads its strings from a JSON file named by the script's path (wp_set_script_translations).
-`wp i18n make-mo ${ PO } --quiet && wp i18n make-json ${ PO } ${ LANGUAGES } --quiet && rm -f ${ PO } ${ POT } && test -s ${ LANGUAGES }/${ SLUG }-de_DE.mo`
+				`wp i18n make-mo ${ PO } --quiet && wp i18n make-json ${ PO } ${ LANGUAGES } --quiet && rm -f ${ PO } ${ POT } && test -s ${ LANGUAGES }/${ SLUG }-de_DE.mo`
 		);
 		wp( 'option update WPLANG de_DE' );
 		expect( wp( 'eval "echo get_locale();"' ), 'the site language' ).toBe( 'de_DE' );
@@ -89,7 +89,8 @@ function englishLiterals( source: string, { skipTranslationCalls = false } = {} 
 	const translationCall = /(?<![\w$.])(?:__|_x|_nx?)\(\s*$/;
 	// A CSS value (a colour, a length with its unit) is not English: '1px solid #ddd' is a border.
 	const cssValue = /#[0-9a-f]{3,8}\b|\b\d+(?:\.\d+)?(?:px|em|rem|%)\b/i;
-	// The argument of querySelector() or querySelectorAll() is a CSS selector ('model-viewer, button'), not English.
+	// The argument of querySelector() or querySelectorAll() is a CSS selector ('model-viewer, button'), not English:
+	// this exemption applies to both the assets/js and the blocks scans, so a selector never counts as untranslated text.
 	const selectorCall = /\.querySelectorAll?\(\s*$/;
 	for ( let i = 0; i < source.length; i++ ) {
 		const two = source.slice( i, i + 2 );
