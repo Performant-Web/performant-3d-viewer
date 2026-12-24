@@ -82,7 +82,7 @@ Against **3D Viewer by bPlugins** (2.1.3), free. Its page was read twice on 2026
 ## 8. Performance budget
 - Pages without a model: **0 bytes** of our JS or CSS, and +0 queries.
 - Product page with a model, before interaction: only the poster image plus a small loader script (under about 10 KB gzip). The viewer bundle loads on first tap.
-- A typical 5–10 MB GLB on a mid-range phone: interactive within about 3 s on 4G; no crash on pinch zoom (P4).
+- A typical 5–10 MB GLB on a mid-range phone: interactive within about 3 s on 4G; no crash on pinch zoom (P4). The 3 s is measured, not gated, in CI (DECISIONS row 109): `tests/e2e/mobile-budget.spec.ts` prints it on every run, and the release checklist checks it on a real phone (`tests/manual/devices.md`, #130).
 
 ## 9. Compatibility and tests
 - WordPress oldest-supported, most-common and newest (as cm); WooCommerce current and one back; HPOS on.
