@@ -143,14 +143,9 @@ test.describe( 'Full screen from a gallery slide', () => {
 					await expect( box( page ) ).toHaveClass( /perf3d-viewer--overlay/ );
 					const rect = await box( page ).evaluate( ( el ) => {
 						const r = el.getBoundingClientRect();
-						const s = getComputedStyle( el );
-						// What placed the box, for the failure message: its own position and its offset parent.
-						const parent = ( el as HTMLElement ).offsetParent;
-						const p = parent ? getComputedStyle( parent ) : null;
-						const why = [ s.position, s.left, el.style.cssText, parent?.className, p && [ p.transform, p.translate, p.scale, p.rotate, p.willChange, p.contain, p.containerType, p.filter, p.perspective, p.transformStyle, p.backdropFilter, parent?.getAttribute( 'style' ) ].join( ' / ' ) ].join( ' | ' );
-						return { x: r.x, y: r.y, width: r.width, height: r.height, why };
+						return { x: r.x, y: r.y, width: r.width, height: r.height };
 					} );
-					expect( Math.abs( rect.x ), rect.why ).toBeLessThanOrEqual( 1 );
+					expect( Math.abs( rect.x ), 'the full-screen box sits at the viewport\'s left edge' ).toBeLessThanOrEqual( 1 );
 					expect( Math.abs( rect.y ) ).toBeLessThanOrEqual( 1 );
 					expect( Math.abs( rect.width - 390 ) ).toBeLessThanOrEqual( 1 );
 					expect( Math.abs( rect.height - 844 ) ).toBeLessThanOrEqual( 1 );
