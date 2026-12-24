@@ -81,7 +81,7 @@ test.describe( 'Full screen', () => {
 		const requested: string[] = [];
 		page.on( 'request', ( request ) => requested.push( request.url() ) );
 		await page.goto( path( box ) );
-		await page.waitForLoadState( 'networkidle' );
+		await expect( page.getByRole( 'button', { name: 'View in 3D' } ) ).toBeVisible();
 		expect( requested.filter( ( url ) => url.includes( 'fullscreen.js' ) ) ).toEqual( [] );
 
 		await startViewer( page );
