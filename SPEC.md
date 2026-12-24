@@ -37,7 +37,7 @@ Against **3D Viewer by bPlugins** (2.1.3), free. Its page was read twice on 2026
 | GLB, glTF, with Draco and KTX2 compression | built | F1, F4 |
 | STL | built for upload and conversion; the panel, gallery, shortcode and block are v0.1 (#26) | F6 |
 | OBJ | later, free (Mike, 12-16) | F7 |
-| STEP, FBX, 3MF and other CAD and mesh formats | **decide**; recommended: stays a Pro candidate. #486 did not list these as free there, so Mike answered without knowing it. He has since said one working file type is enough for the first user: GLB, which is built | Pro candidates |
+| STEP, FBX, 3MF and other CAD and mesh formats | Pro candidate (Mike, 2026-12-24, #186). He has said one working file type is enough for the first user: GLB, which is built | Pro candidates |
 | AR: place the model in a room, on Android and iPhone | later: research first (Mike, 12-16); iPhone needs a second file format (USDZ) | §11 decision 6 |
 | Block and shortcode | built | F5 |
 | Elementor widgets | later | from requests; the shortcode works there |
