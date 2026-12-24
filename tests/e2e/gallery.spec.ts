@@ -117,7 +117,7 @@ test.describe( 'Gallery', () => {
 
 				await press( thumbs( page ).nth( 1 ), testInfo );
 				await expect( slides( page ).nth( 1 ) ).toHaveClass( /flex-active-slide/ );
-				await page.waitForLoadState( 'networkidle' );
+				await expect.poll( () => page.locator( '.woocommerce-product-gallery img' ).evaluateAll( ( imgs ) => imgs.every( ( img ) => ( img as HTMLImageElement ).complete ) ) ).toBe( true );
 				const shot = await page.locator( '.woocommerce-product-gallery' ).screenshot();
 				await testInfo.attach( `gallery-${ theme }.png`, {
 					body: shot,
@@ -131,7 +131,7 @@ test.describe( 'Gallery', () => {
 				const heavy = () => urls.filter( ( url ) => url.includes( 'model-viewer.min.js' ) || /\.glb(\?|$)/.test( url ) );
 
 				await page.goto( path( products.model ) );
-				await page.waitForLoadState( 'networkidle' );
+				await expect( thumbs( page ) ).toHaveCount( 3 );
 				expect( heavy() ).toEqual( [] );
 
 				await press( thumbs( page ).nth( 1 ), testInfo );
