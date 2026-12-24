@@ -70,11 +70,25 @@ $perf3d_product->set_image_id( $perf3d_image );
 $perf3d_product->save();
 update_post_meta( $perf3d_product->get_id(), $perf3d_marker, 1 );
 
+// An STL with no GLB, as if uploaded before the converter: its row in the panel shows the convert button.
+$perf3d_bare = $perf3d_attach( dirname( __DIR__, 2 ) . '/fixtures/models/ChamferCube.stl', 'perf3d-e2e-stl-bare.stl', 'model/stl' );
+$perf3d_meta = wp_get_attachment_metadata( $perf3d_bare );
+unset( $perf3d_meta[ \Performant\ThreeDViewer\StlAttachments::META_GLB ] );
+wp_update_attachment_metadata( $perf3d_bare, $perf3d_meta );
+
+$perf3d_convert = new WC_Product_Simple();
+$perf3d_convert->set_name( 'perf3d e2e stl convert' );
+$perf3d_convert->set_status( 'publish' );
+$perf3d_convert->save();
+update_post_meta( $perf3d_convert->get_id(), $perf3d_marker, 1 );
+\Performant\ThreeDViewer\ProductModels::set( $perf3d_convert->get_id(), array( array( 'id' => $perf3d_bare, 'poster' => 0, 'after' => 0 ) ) );
+
 echo wp_json_encode(
 	array(
 		'page'        => get_permalink( $perf3d_page ),
 		'product'     => $perf3d_product->get_id(),
 		'productUrl'  => get_permalink( $perf3d_product->get_id() ),
+		'convert'     => $perf3d_convert->get_id(),
 		'glb'         => (string) ( wp_get_attachment_metadata( $perf3d_stl )['perf3d_glb'] ?? '' ),
 	)
 );

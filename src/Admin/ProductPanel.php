@@ -161,26 +161,27 @@ final class ProductPanel {
 		$post_id = (int) get_the_ID();
 		$max     = ProductModels::max( $post_id );
 		$strings = array(
-			'mimeTypes'    => array_values( Formats::MIME_TYPES ),
-			'max'          => $max,
-			'limit'        => self::limit_text( $max ),
-			'add'          => __( 'Add 3D model', 'performant-3d-viewer' ),
-			'modelFrame'   => __( 'Add 3D models', 'performant-3d-viewer' ),
-			'modelButton'  => __( 'Add to product', 'performant-3d-viewer' ),
-			'posterFrame'  => __( 'Choose poster', 'performant-3d-viewer' ),
-			'posterButton' => __( 'Use as poster', 'performant-3d-viewer' ),
-			'choosePoster' => __( 'Choose poster', 'performant-3d-viewer' ),
-			'changePoster' => __( 'Change poster', 'performant-3d-viewer' ),
-			'first'        => __( 'First', 'performant-3d-viewer' ),
+			'mimeTypes'     => array_values( Formats::MIME_TYPES ),
+			'max'           => $max,
+			'limit'         => self::limit_text( $max ),
+			'add'           => __( 'Add 3D model', 'performant-3d-viewer' ),
+			'modelFrame'    => __( 'Add 3D models', 'performant-3d-viewer' ),
+			'modelButton'   => __( 'Add to product', 'performant-3d-viewer' ),
+			'posterFrame'   => __( 'Choose poster', 'performant-3d-viewer' ),
+			'posterButton'  => __( 'Use as poster', 'performant-3d-viewer' ),
+			'choosePoster'  => __( 'Choose poster', 'performant-3d-viewer' ),
+			'changePoster'  => __( 'Change poster', 'performant-3d-viewer' ),
+			'first'         => __( 'First', 'performant-3d-viewer' ),
 			/* translators: %d: the number of the product image the model comes after. */
-			'after'        => __( 'After image %d', 'performant-3d-viewer' ),
-			'added'        => __( 'Model added.', 'performant-3d-viewer' ),
-			'removed'      => __( 'Model removed.', 'performant-3d-viewer' ),
-			'ajaxUrl'      => admin_url( 'admin-ajax.php' ),
-			'convertNonce' => wp_create_nonce( self::CONVERT_ACTION ),
-			'converting'   => __( 'Preparing the 3D view…', 'performant-3d-viewer' ),
-			'converted'    => __( 'Ready for the 3D view.', 'performant-3d-viewer' ),
-			'convertAgain' => __( 'Convert again', 'performant-3d-viewer' ),
+			'after'         => __( 'After image %d', 'performant-3d-viewer' ),
+			'added'         => __( 'Model added.', 'performant-3d-viewer' ),
+			'removed'       => __( 'Model removed.', 'performant-3d-viewer' ),
+			'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
+			'convertNonce'  => wp_create_nonce( self::CONVERT_ACTION ),
+			'converting'    => __( 'Preparing the 3D view…', 'performant-3d-viewer' ),
+			'converted'     => __( 'Ready for the 3D view.', 'performant-3d-viewer' ),
+			'convertAgain'  => __( 'Convert again', 'performant-3d-viewer' ),
+			'convertFailed' => __( 'Could not convert the file. Reload the page and try again.', 'performant-3d-viewer' ),
 		);
 		wp_add_inline_script( self::SCRIPT, 'var perf3dProductPanel = ' . wp_json_encode( $strings ) . ';', 'before' );
 	}
@@ -234,7 +235,7 @@ final class ProductPanel {
 			return;
 		}
 		printf(
-			'<span class="perf3d-model__stl"><span class="perf3d-model__error"%1$s>%2$s</span> <button type="button" class="button perf3d-model__convert" data-attachment="%3$s" aria-describedby="%4$s">%5$s</button></span>',
+			'<span class="perf3d-model__stl"><span class="perf3d-model__error" aria-live="polite"%1$s>%2$s</span> <button type="button" class="button perf3d-model__convert" data-attachment="%3$s" aria-describedby="%4$s">%5$s</button></span>',
 			'' === $status['error'] ? ' hidden' : '',
 			esc_html( $status['error'] ),
 			esc_attr( (string) $id ),

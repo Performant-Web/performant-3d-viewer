@@ -35,6 +35,7 @@ final class StlAttachments {
 	 * @return void
 	 */
 	public static function register() {
+		// The filter also runs in the admin-ajax request of "Convert again" (ProductPanel::ajax_convert), which is how it re-runs the converter.
 		add_filter( 'wp_generate_attachment_metadata', array( self::class, 'convert' ), 10, 2 );
 		add_action( 'delete_attachment', array( self::class, 'delete_glb' ) );
 	}
