@@ -156,7 +156,6 @@ Deleting the plugin removes which models are shown on which products and the GLB
 * New: the 3D Viewer block lets an editor choose an STL model, as the shortcode and the product gallery already do. An STL that couldn't be converted shows a note in the editor and nothing on the page.
 * New: the plugin works without WooCommerce as a plain 3D viewer through the shortcode; without WooCommerce, users who can edit posts and upload files can upload models. The product gallery and the 3D models box appear when WooCommerce is active.
 * New: an uploaded STL file (binary or ASCII) is converted once to a GLB model beside it, light grey with a default material, for the viewer. The STL itself stays in the media library unchanged. Files over 2,000,000 triangles are not converted (filter `perf3d_stl_max_triangles`).
-* Fix: on an iPhone, full screen from a model slide in the product gallery now covers the screen at once. It used to start one slide-width to the side while the slider eased back, and leaving made the slider glide in.
 * New: `[performant_3d_viewer]` without an ID shows the current product's models from its "3D models" box, so a page builder's single-product template (such as Oxygen's) can show them.
 * New: deleting the plugin removes which models are shown on which products, and the GLB files it made from STL files, on every site of a network. Your uploaded models, STL files and images stay in the media library.
 * New: Tools → Site Health → Info has a "Performant 3D Viewer" section (versions, WooCommerce and HPOS, how many products have models, the theme's gallery support) that "Copy site info to clipboard" includes, for support requests. Nothing personal is in it, and nothing is sent anywhere.
@@ -170,3 +169,4 @@ Deleting the plugin removes which models are shown on which products and the GLB
 * Docs: a Privacy section in the readme says what the plugin stores and that nothing leaves your site.
 * Docs: a "Showing a model outside the product gallery" section says how to add the block or the shortcode, and what each shortcode attribute does.
 * New: STL models work wherever a GLB does: the "3D models" box, the product gallery and the shortcode show the GLB made from the STL. An STL that couldn't be converted shows why in the box, with a "Convert again" button.
+* Fix: on an iPhone, full screen from a model slide in the product gallery now covers the screen at once. It used to start one slide-width to the side while the slider eased back, and leaving made the slider glide in.
