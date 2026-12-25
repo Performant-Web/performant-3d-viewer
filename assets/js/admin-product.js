@@ -167,9 +167,10 @@
 		window.fetch( settings.ajaxUrl, { method: 'POST', body, credentials: 'same-origin' } )
 			.then( ( response ) => response.json() )
 			.then( ( result ) => {
-				// A refused request (403) comes back as success: false, with no data.
+				// A refused request (403) comes back as success: false, with no data. The catch below says so; it
+				// is thrown without text of its own, as our scripts hold no English (the textdomain spec).
 				if ( ! result || ! result.success ) {
-					throw new Error( 'convert refused' );
+					throw new Error();
 				}
 				const message = result.data && result.data.error;
 				if ( ! message ) {
