@@ -8,6 +8,7 @@
 namespace Performant\ThreeDViewer\Admin;
 
 use Performant\ThreeDViewer\Formats;
+use Performant\ThreeDViewer\ObjAttachments;
 use Performant\ThreeDViewer\ProductModels;
 use Performant\ThreeDViewer\StlAttachments;
 use WP_Post;
@@ -120,11 +121,11 @@ final class ProductPanel {
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- convert_posted() checked the nonce.
 		$id = isset( $_POST['attachment'] ) ? absint( $_POST['attachment'] ) : 0;
-		wp_send_json_success( array( 'error' => self::stl_status( $id )['error'] ) );
+		wp_send_json_success( array( 'error' => self::convert_status( $id )['error'] ) );
 	}
 
 	/**
-	 * Convert the posted STL again, if the nonce and the user's capability allow it.
+	 * Convert the posted STL or OBJ again, if the nonce and the user's capability allow it.
 	 *
 	 * @return bool Whether it ran.
 	 */
@@ -136,11 +137,11 @@ final class ProductPanel {
 		$id   = isset( $_POST['attachment'] ) ? absint( $_POST['attachment'] ) : 0;
 		$file = get_attached_file( $id );
 		$mime = get_post_mime_type( $id );
-		if ( Formats::MIME_TYPES['stl'] !== $mime || ! is_string( $file ) || ! is_file( $file ) ) {
+		if ( ! in_array( $mime, array( Formats::MIME_TYPES['stl'], Formats::MIME_TYPES['obj'] ), true ) || ! is_string( $file ) || ! is_file( $file ) ) {
 			return false;
 		}
 		require_once ABSPATH . 'wp-admin/includes/image.php';
-		// Generating the metadata runs StlAttachments::convert(), which replaces any earlier GLB.
+		// Generating the metadata runs StlAttachments::convert() or ObjAttachments::convert(), which replaces any earlier GLB.
 		wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $file ) );
 		return true;
 	}
@@ -217,20 +218,20 @@ final class ProductPanel {
 			esc_html( $model['poster'] > 0 ? __( 'Change poster', 'performant-3d-viewer' ) : __( 'Choose poster', 'performant-3d-viewer' ) ),
 			esc_html__( 'Remove', 'performant-3d-viewer' )
 		);
-		self::stl_notice( $model['id'], $name_id );
+		self::convert_notice( $model['id'], $name_id );
 		echo '<input type="hidden" class="perf3d-model__id" name="' . esc_attr( $field . '[id]' ) . '" value="' . esc_attr( (string) $model['id'] ) . '">';
 		echo '<input type="hidden" class="perf3d-model__poster-id" name="' . esc_attr( $field . '[poster]' ) . '" value="' . esc_attr( (string) $model['poster'] ) . '">';
 		echo '</li>';
 	}
 
 	/**
-	 * Under an STL's row: why it has no GLB and "Convert again", or "Prepare for 3D view" if it was never converted.
+	 * Under an STL's or OBJ's row: why it has no GLB (or, for an OBJ, what is shown with the default material) and "Convert again", or "Prepare for 3D view" if it was never converted.
 	 *
 	 * @param int    $id      The model's attachment ID.
 	 * @param string $name_id ID of the row's name, which describes the button.
 	 */
-	private static function stl_notice( int $id, string $name_id ): void {
-		$status = self::stl_status( $id );
+	private static function convert_notice( int $id, string $name_id ): void {
+		$status = self::convert_status( $id );
 		if ( ! $status['button'] ) {
 			return;
 		}
@@ -240,30 +241,41 @@ final class ProductPanel {
 			esc_html( $status['error'] ),
 			esc_attr( (string) $id ),
 			esc_attr( $name_id ),
-			esc_html( '' === $status['error'] ? __( 'Prepare for 3D view', 'performant-3d-viewer' ) : __( 'Convert again', 'performant-3d-viewer' ) )
+			esc_html( $status['fresh'] ? __( 'Prepare for 3D view', 'performant-3d-viewer' ) : __( 'Convert again', 'performant-3d-viewer' ) )
 		);
 	}
 
 	/**
-	 * An STL's conversion status: the error, and whether it needs the button (no GLB). Neither for other files.
+	 * An STL's or OBJ's conversion status: the text to show (the error, or for an OBJ the files shown with the
+	 * default material), whether it needs the button, and whether it was never converted. Nothing for other files.
 	 *
 	 * @param int $id Attachment ID.
-	 * @return array{error: string, button: bool}
+	 * @return array{error: string, button: bool, fresh: bool}
 	 */
-	private static function stl_status( int $id ): array {
+	private static function convert_status( int $id ): array {
 		$mime = $id > 0 ? get_post_mime_type( $id ) : false;
-		if ( Formats::MIME_TYPES['stl'] !== $mime ) {
-			return array(
-				'error'  => '',
-				'button' => false,
-			);
+		$none = array(
+			'error'  => '',
+			'button' => false,
+			'fresh'  => false,
+		);
+		if ( ! in_array( $mime, array( Formats::MIME_TYPES['stl'], Formats::MIME_TYPES['obj'] ), true ) ) {
+			return $none;
 		}
 		$metadata = wp_get_attachment_metadata( $id );
 		$metadata = is_array( $metadata ) ? $metadata : array();
 		$error    = $metadata[ StlAttachments::META_ERROR ] ?? '';
+		$error    = is_string( $error ) ? $error : '';
+		$missing  = $metadata[ ObjAttachments::META_MISSING ] ?? array();
+		if ( '' === $error && is_array( $missing ) && $missing ) {
+			/* translators: %s: file names, e.g. model.mtl, wood.png. */
+			$error = sprintf( __( 'Shown with the default material: %s is not in the media library.', 'performant-3d-viewer' ), implode( ', ', array_map( 'strval', $missing ) ) );
+		}
+		$no_glb = empty( $metadata[ StlAttachments::META_GLB ] );
 		return array(
-			'error'  => is_string( $error ) ? $error : '',
-			'button' => empty( $metadata[ StlAttachments::META_GLB ] ),
+			'error'  => $error,
+			'button' => $no_glb || '' !== $error,
+			'fresh'  => '' === $error,
 		);
 	}
 
