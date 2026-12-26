@@ -36,12 +36,12 @@ final class ProductPanel {
 	public const CONVERT_ACTION = 'perf3d_convert_stl';
 
 	/**
-	 * The query argument that carries the invalid fields to the screen after a save, as `<row>:<field>,…`.
+	 * The query argument that carries the invalid fields to the screen after a save, as `<attachment id>:<field>,…`.
 	 */
 	public const ARG_INVALID = 'perf3d_invalid';
 
 	/**
-	 * Invalid fields found by the save in this request, as `<row>:<field>`.
+	 * Invalid fields found by the save in this request, as `<attachment id>:<field>`.
 	 *
 	 * @var list<string>
 	 */
@@ -88,7 +88,10 @@ final class ProductPanel {
 		echo '<input type="hidden" name="' . esc_attr( self::FIELD_PRESENT ) . '" value="1">';
 		echo '<ul class="perf3d-panel__list">';
 		foreach ( $models as $index => $model ) {
-			self::row( $index, $model, $images, $invalid[ $index ] ?? array() );
+			$fields = $invalid[ $model['id'] ] ?? array();
+			// Only the first row for an attachment shows the message, so a duplicate row never repeats it.
+			unset( $invalid[ $model['id'] ] );
+			self::row( $index, $model, $images, $fields );
 		}
 		echo '</ul><template class="perf3d-panel__template">';
 		self::row(
@@ -128,12 +131,35 @@ final class ProductPanel {
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		$posted = is_array( $posted ) ? $posted : array();
 
-		foreach ( array_values( $posted ) as $row => $entry ) {
-			foreach ( is_array( $entry ) ? Appearance::clean( $entry )['invalid'] : array() as $field ) {
-				self::$invalid[] = $row . ':' . $field;
+		self::$invalid = self::invalid_fields( $posted, ProductModels::set( $product_id, $posted ) );
+	}
+
+	/**
+	 * The fields of the models the save kept that it did not keep, as `<attachment id>:<field>`. Keyed by
+	 * attachment, not by position, so a row ProductModels::set() dropped never moves its message to another model.
+	 *
+	 * @param array $posted The posted rows.
+	 * @param array $saved  The models the save kept.
+	 * @phpstan-param array<mixed> $posted
+	 * @phpstan-param list<Model> $saved
+	 * @return list<string>
+	 */
+	private static function invalid_fields( array $posted, array $saved ): array {
+		$kept = array_column( $saved, 'id' );
+		$out  = array();
+		foreach ( $posted as $entry ) {
+			if ( ! is_array( $entry ) ) {
+				continue;
+			}
+			$id = absint( $entry['id'] ?? 0 );
+			if ( ! in_array( $id, $kept, true ) ) {
+				continue;
+			}
+			foreach ( Appearance::clean( $entry )['invalid'] as $field ) {
+				$out[] = $id . ':' . $field;
 			}
 		}
-		ProductModels::set( $product_id, $posted );
+		return $out;
 	}
 
 	/**
@@ -329,8 +355,8 @@ final class ProductPanel {
 	}
 
 	/**
-	 * The fields the last save did not keep, by row, from the redirect's query argument. Only rows that are
-	 * numbers and fields on our list are kept, so nothing from the URL is printed.
+	 * The fields the last save did not keep, by attachment ID, from the redirect's query argument. Only IDs that
+	 * are numbers and fields on our list are kept, so nothing from the URL is printed.
 	 *
 	 * @return array<int, list<string>>
 	 */
