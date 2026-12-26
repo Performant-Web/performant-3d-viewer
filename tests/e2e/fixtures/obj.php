@@ -65,7 +65,7 @@ $perf3d_product = static function ( string $name, int $model ) use ( $perf3d_mar
 	$product->set_image_id( $perf3d_main );
 	$product->save();
 	update_post_meta( $product->get_id(), $perf3d_marker, 1 );
-	\Performant\ThreeDViewer\ProductModels::set( $product->get_id(), array( array( 'id' => $model, 'poster' => $perf3d_poster, 'after' => 0 ) ) );
+	\Performant\ThreeDViewer\ProductModels::set( $product->get_id(), array( array( 'id' => $model, 'poster' => $perf3d_poster, 'after' => 1 ) ) );
 	return $product->get_id();
 };
 
