@@ -312,6 +312,7 @@ check_budget() {
 			local csv n
 			csv=$(runuser -u www-data -- php -d memory_limit='"$mem"' "$(command -v wp)" profile stage \
 				--fields=stage,query_count --format=csv --skip-plugins=query-monitor) || nothing "wp profile exited non-zero"
+			echo "$csv" >&2
 			echo "$csv" | awk -F, "NR > 1 { printf \"%s %s \", \$1, \$2 }" >/tmp/perf3d-budget-stages
 			n=$(printf "%s\n" "$csv" | awk -F, "NR > 1 && \$2 ~ /^[0-9]+\$/ { s += \$2; rows++ } END { if (rows) print s }")
 			[ -n "$n" ] || nothing "wp profile printed no data row"
@@ -319,14 +320,30 @@ check_budget() {
 			echo "$n"
 		}
 		lower() { a=$(queries) || exit 3; b=$(queries) || exit 3; [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
-		trap "w plugin activate performant-3d-viewer $net --quiet" EXIT
+		# Action Scheduler deletes its migration status when a plugin is deactivated;
+		# the next load then schedules the migration (about 8 queries) on whichever
+		# side is measured. Mark it complete and run due events before each side.
+		settle() { w option update action_scheduler_migration_status complete --quiet; w cron event run --due-now --quiet || true; }
+		hooks() { echo "hooks $1:"; w profile hook --all --spotlight --skip-plugins=query-monitor || echo "profile hook exited non-zero"; }
+		# Put the option back as it was, then re-activate the dev copy, however the step ends.
+		had=0; orig=""
+		if orig=$(w option get action_scheduler_migration_status 2>/dev/null); then had=1; fi
+		restore() {
+			if [ "$had" = 1 ]; then w option update action_scheduler_migration_status "$orig" --quiet; else w option delete action_scheduler_migration_status --quiet; fi
+			w plugin activate performant-3d-viewer $net --quiet
+		}
+		trap restore EXIT
 		w plugin deactivate performant-3d-viewer $net --quiet
+		settle
 		queries >/dev/null
 		off=$(lower) || exit 3
+		hooks inactive
 		stages_off=$(cat /tmp/perf3d-budget-stages)
 		w plugin activate performant-3d-viewer $net --quiet
+		settle
 		queries >/dev/null
 		on=$(lower) || exit 3
+		hooks active
 		echo "front-end queries: active $on, inactive $off"
 		echo "stages: active $(cat /tmp/perf3d-budget-stages); inactive ${stages_off% }"
 		[ "$on" -le "$off" ]'
