@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@wordpress/e2e-test-utils-playwright';
 import { testsCli, clearDebugLog, readDebugLog, ourLogLines } from './utils/debug-log';
 
 // OBJ models (#211, SPEC §12 F7): the viewer shows the GLB ObjAttachments made from the OBJ at upload, textured by its MTL.
-type Fixture = { textured: number; texturedUrl: string; missing: number; missingUrl: string };
+type Fixture = { textured: number; texturedUrl: string; missing: number; missingUrl: string; meta: unknown; models: unknown };
 let ids: Fixture;
 
 const fixture = ( action: 'setup' | 'teardown' ) =>
@@ -39,6 +39,8 @@ test.describe( 'OBJ', () => {
 		clearDebugLog();
 		const out = fixture( 'setup' );
 		ids = JSON.parse( out.slice( out.indexOf( '{' ) ) );
+		// A GLB must exist before the page is asked to show it: say what the conversion made if it did not.
+		expect( JSON.stringify( { meta: ids.meta, models: ids.models } ) ).toContain( '.obj.glb' );
 	} );
 
 	test.afterAll( () => {
