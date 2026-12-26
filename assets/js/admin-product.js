@@ -50,12 +50,22 @@
 		}
 	}
 
-	// Field names follow the row order: perf3d_models[<i>][id|poster|after].
+	// The colour picker is initialised on each row's field when the row is on the page (a template's is not).
+	function initPickers( scope ) {
+		if ( window.jQuery && window.jQuery.fn.wpColorPicker ) {
+			window.jQuery( scope ).find( '.perf3d-model__bg' ).wpColorPicker();
+		}
+	}
+
+	// Field names follow the row order: perf3d_models[<i>][id|poster|after|bg|exposure|shadow].
 	function renumber() {
 		rows().forEach( ( row, index ) => {
 			row.querySelector( '.perf3d-model__id' ).name = `perf3d_models[${ index }][id]`;
 			row.querySelector( '.perf3d-model__poster-id' ).name = `perf3d_models[${ index }][poster]`;
 			row.querySelector( 'select' ).name = `perf3d_models[${ index }][after]`;
+			row.querySelectorAll( '[data-field]' ).forEach( ( input ) => {
+				input.name = `perf3d_models[${ index }][${ input.dataset.field }]`;
+			} );
 		} );
 	}
 
@@ -83,6 +93,7 @@
 			return;
 		}
 		list.append( ...added );
+		initPickers( added );
 		renumber();
 		updateAddButton();
 		added[ 0 ].querySelector( 'select' ).focus();
@@ -184,6 +195,7 @@
 			.catch( () => showConvertError( button, settings.convertFailed ) );
 	}
 
+	initPickers( list );
 	addButton.addEventListener( 'click', openModelFrame );
 	list.addEventListener( 'click', ( event ) => {
 		const row = event.target.closest( '.perf3d-model' );

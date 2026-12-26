@@ -99,6 +99,20 @@ test.describe( 'Product panel', () => {
 		await expectSaved( page );
 	} );
 
+	test( 'set a background colour in "Look", update: the product page\'s viewer box has it', async ( { page, admin } ) => {
+		await openProduct( page, admin );
+		const row = box( page ).locator( '.perf3d-model' );
+		await row.getByText( 'Look', { exact: true } ).click();
+		await row.getByRole( 'button', { name: /Select/ } ).click();
+		await row.locator( '.perf3d-model__bg' ).fill( '#ff0000' );
+		await page.locator( '#publish' ).click();
+		await update( page );
+
+		await expect( row.locator( '.perf3d-model__bg' ) ).toHaveValue( '#ff0000' );
+		await page.goto( `/?p=${ ids.product }` );
+		await expect( page.locator( '.perf3d-viewer' ).first() ).toHaveCSS( 'background-color', 'rgb(255, 0, 0)' );
+	} );
+
 	test( 'remove the row, update: the panel is empty and the images are unchanged', async ( { page, admin } ) => {
 		await openProduct( page, admin );
 		await box( page ).getByRole( 'button', { name: 'Remove' } ).click();

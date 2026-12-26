@@ -209,6 +209,100 @@ class ProductPanelTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'The poster image shows until a shopper opens the 3D view.', $html );
 	}
 
+	private function render_box(): string {
+		ob_start();
+		ProductPanel::render( get_post( $this->product ) );
+		return (string) ob_get_clean();
+	}
+
+	public function test_the_look_fields_are_saved_and_shown_again() {
+		$this->post(
+			array(
+				array(
+					'id'       => (string) $this->model(),
+					'after'    => '0',
+					'bg'       => '#ff0000',
+					'exposure' => '1.5',
+					'shadow'   => '1',
+				),
+			)
+		);
+
+		ProductPanel::save( $this->product );
+		$saved = ProductModels::get( $this->product );
+
+		$this->assertSame( '#ff0000', $saved[0]['bg'] );
+		$this->assertSame( 1.5, $saved[0]['exposure'] );
+		$this->assertSame( 1.0, $saved[0]['shadow'] );
+		$html = $this->render_box();
+		$this->assertStringContainsString( 'name="perf3d_models[0][bg]" value="#ff0000"', $html );
+		$this->assertStringContainsString( 'name="perf3d_models[0][exposure]" value="1.5"', $html );
+		$this->assertStringContainsString( 'name="perf3d_models[0][shadow]" value="1"', $html );
+		$this->assertStringContainsString( 'Empty: transparent.', $html );
+		$this->assertStringNotContainsString( 'Not saved:', $html );
+	}
+
+	public function test_an_invalid_field_is_left_out_and_named_on_the_redirect() {
+		$this->post(
+			array(
+				array(
+					'id'       => (string) $this->model(),
+					'after'    => '0',
+					'bg'       => '#00ff00',
+					'exposure' => '9',
+				),
+			)
+		);
+
+		ProductPanel::save( $this->product );
+		$saved    = ProductModels::get( $this->product );
+		$location = ProductPanel::add_invalid_to_redirect( 'https://example.org/wp-admin/post.php' );
+
+		$this->assertArrayNotHasKey( 'exposure', $saved[0] );
+		$this->assertSame( '#00ff00', $saved[0]['bg'] );
+		$this->assertStringContainsString( 'perf3d_invalid=0:exposure', $location );
+	}
+
+	public function test_the_box_names_the_field_that_was_not_saved() {
+		ProductModels::set( $this->product, array( array( 'id' => $this->model() ) ) );
+		$_GET[ ProductPanel::ARG_INVALID ] = '0:exposure';
+
+		$html = $this->render_box();
+		unset( $_GET[ ProductPanel::ARG_INVALID ] );
+
+		$this->assertStringContainsString( 'Not saved: Exposure was not valid.', $html );
+		$this->assertStringContainsString( 'aria-invalid="true"', $html );
+	}
+
+	public function test_an_unknown_field_in_the_query_argument_prints_nothing() {
+		ProductModels::set( $this->product, array( array( 'id' => $this->model() ) ) );
+		$_GET[ ProductPanel::ARG_INVALID ] = '0:<b>evil</b>,x:exposure,0:id';
+
+		$html = $this->render_box();
+		unset( $_GET[ ProductPanel::ARG_INVALID ] );
+
+		$this->assertStringNotContainsString( 'Not saved:', $html );
+		$this->assertStringNotContainsString( 'evil', $html );
+		$this->assertStringNotContainsString( 'aria-invalid', $html );
+	}
+
+	public function test_a_post_without_the_look_fields_changes_nothing() {
+		ProductModels::set(
+			$this->product,
+			array(
+				array(
+					'id'       => $this->model(),
+					'exposure' => 2.0,
+				),
+			)
+		);
+		$before = ProductModels::get( $this->product );
+		ProductPanel::save( $this->product );
+
+		$this->assertSame( $before, ProductModels::get( $this->product ) );
+		$this->assertSame( 'x', ProductPanel::add_invalid_to_redirect( 'x' ) );
+	}
+
 	public function test_a_saved_position_past_the_images_shows_as_the_last_one() {
 		ProductModels::set(
 			$this->product,
