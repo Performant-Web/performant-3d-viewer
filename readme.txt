@@ -109,6 +109,10 @@ Shoppers see this under the poster when the 3D viewer can't start. Either their 
 
 To fix it, open the model in Media → Library and open its file URL in a new tab. If the file doesn't download, upload the model again and choose it again in the product's "3D models" box. If it downloads, try the product page in another browser: if the model shows there, the first browser has WebGL turned off.
 
+= Not saved: Exposure was not valid. =
+
+A model's "Look" section in the product's "3D models" box keeps only values it accepts: a background colour like #ff0000 (or empty for transparent), an exposure from 0.2 to 3 and a shadow intensity from 0 to 2. The message names the field that was not saved; the others were saved. Enter a value in range and update the product again.
+
 = This glTF file needs separate files or is too large. Export the model as GLB (one file) and upload that. =
 
 A glTF file (.gltf) that points to other files (a .bin buffer or texture images) can't be uploaded on its own, and neither can a glTF over 10 MB. Export the model from your 3D or CAD tool as GLB, which puts the model, buffers and textures in one file, and upload the .glb file instead.
@@ -181,4 +185,5 @@ Deleting the plugin removes which models are shown on which products and the GLB
 * Docs: a "Showing a model outside the product gallery" section says how to add the block or the shortcode, and what each shortcode attribute does.
 * New: STL models work wherever a GLB does: the "3D models" box, the product gallery and the shortcode show the GLB made from the STL. An STL that couldn't be converted shows why in the box, with a "Convert again" button. If that request fails, the box says so and the button can be used again.
 * New: an uploaded OBJ file is converted once to a GLB model, with the colours and textures of its MTL and images from the media library, and shows in the "3D models" box, the gallery, the shortcode and the block as an STL does.
+* New: each model in the "3D models" box has a "Look" section with a background colour, exposure and shadow intensity. A value that is not valid is not saved, and the box says which: "Not saved: Exposure was not valid."
 * Fix: on an iPhone, full screen from a model slide in the product gallery now covers the screen at once. It used to start one slide-width to the side while the slider eased back, and leaving made the slider glide in.

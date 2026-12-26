@@ -7,6 +7,7 @@
 
 namespace Performant\ThreeDViewer\Admin;
 
+use Performant\ThreeDViewer\Appearance;
 use Performant\ThreeDViewer\Formats;
 use Performant\ThreeDViewer\ObjAttachments;
 use Performant\ThreeDViewer\ProductModels;
@@ -35,12 +36,25 @@ final class ProductPanel {
 	public const CONVERT_ACTION = 'perf3d_convert_stl';
 
 	/**
+	 * The query argument that carries the invalid fields to the screen after a save, as `<row>:<field>,…`.
+	 */
+	public const ARG_INVALID = 'perf3d_invalid';
+
+	/**
+	 * Invalid fields found by the save in this request, as `<row>:<field>`.
+	 *
+	 * @var list<string>
+	 */
+	private static array $invalid = array();
+
+	/**
 	 * Hook into the admin. Plugin::boot() calls this only when is_admin().
 	 */
 	public static function register(): void {
 		add_action( 'add_meta_boxes_product', array( self::class, 'add_meta_box' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue' ) );
 		add_action( 'woocommerce_process_product_meta', array( self::class, 'save' ) );
+		add_filter( 'redirect_post_location', array( self::class, 'add_invalid_to_redirect' ) );
 		add_action( 'wp_ajax_' . self::CONVERT_ACTION, array( self::class, 'ajax_convert' ) );
 	}
 
@@ -68,11 +82,13 @@ final class ProductPanel {
 		$images = self::image_count( $post->ID );
 		$max    = ProductModels::max( $post->ID );
 
+		$invalid = self::invalid_from_query();
+
 		echo '<div class="perf3d-panel" data-max="' . esc_attr( (string) $max ) . '" data-images="' . esc_attr( (string) $images ) . '">';
 		echo '<input type="hidden" name="' . esc_attr( self::FIELD_PRESENT ) . '" value="1">';
 		echo '<ul class="perf3d-panel__list">';
 		foreach ( $models as $index => $model ) {
-			self::row( $index, $model, $images );
+			self::row( $index, $model, $images, $invalid[ $index ] ?? array() );
 		}
 		echo '</ul><template class="perf3d-panel__template">';
 		self::row(
@@ -102,6 +118,7 @@ final class ProductPanel {
 	 * @param int $product_id Product ID.
 	 */
 	public static function save( int $product_id ): void {
+		self::$invalid = array();
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verified woocommerce_meta_nonce before woocommerce_process_product_meta.
 		if ( ! isset( $_POST[ self::FIELD_PRESENT ] ) || ! current_user_can( 'edit_post', $product_id ) ) {
 			return;
@@ -109,7 +126,23 @@ final class ProductPanel {
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- ProductModels::set() keeps integers only.
 		$posted = isset( $_POST['perf3d_models'] ) ? wp_unslash( $_POST['perf3d_models'] ) : array();
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
-		ProductModels::set( $product_id, is_array( $posted ) ? $posted : array() );
+		$posted = is_array( $posted ) ? $posted : array();
+
+		foreach ( array_values( $posted ) as $row => $entry ) {
+			foreach ( is_array( $entry ) ? Appearance::clean( $entry )['invalid'] : array() as $field ) {
+				self::$invalid[] = $row . ':' . $field;
+			}
+		}
+		ProductModels::set( $product_id, $posted );
+	}
+
+	/**
+	 * Tell the screen after a save which fields were not saved. Nothing is stored: the redirect carries it.
+	 *
+	 * @param string $location The URL WordPress redirects to.
+	 */
+	public static function add_invalid_to_redirect( string $location ): string {
+		return array() === self::$invalid ? $location : add_query_arg( self::ARG_INVALID, implode( ',', self::$invalid ), $location );
 	}
 
 	/**
@@ -156,8 +189,8 @@ final class ProductPanel {
 		}
 
 		wp_enqueue_media();
-		wp_enqueue_style( self::STYLE, plugins_url( 'assets/css/admin-product.css', PERF3D_FILE ), array(), PERF3D_VERSION );
-		wp_enqueue_script( self::SCRIPT, plugins_url( 'assets/js/admin-product.js', PERF3D_FILE ), array( 'media-views', 'wp-a11y' ), PERF3D_VERSION, true );
+		wp_enqueue_style( self::STYLE, plugins_url( 'assets/css/admin-product.css', PERF3D_FILE ), array( 'wp-color-picker' ), PERF3D_VERSION );
+		wp_enqueue_script( self::SCRIPT, plugins_url( 'assets/js/admin-product.js', PERF3D_FILE ), array( 'media-views', 'wp-a11y', 'wp-color-picker' ), PERF3D_VERSION, true );
 
 		$post_id = (int) get_the_ID();
 		$max     = ProductModels::max( $post_id );
@@ -193,9 +226,11 @@ final class ProductPanel {
 	 * @param int   $index  Position in the list.
 	 * @param array $model  The model.
 	 * @param int   $images How many images the product has.
+	 * @param array $invalid Names of this row's fields the last save did not keep.
 	 * @phpstan-param Model $model
+	 * @phpstan-param list<string> $invalid
 	 */
-	private static function row( int $index, array $model, int $images ): void {
+	private static function row( int $index, array $model, int $images, array $invalid = array() ): void {
 		$field   = 'perf3d_models[' . $index . ']';
 		$name_id = 'perf3d-model-name-' . $index;
 		$name    = $model['id'] > 0 ? wp_basename( (string) get_attached_file( $model['id'] ) ) : '';
@@ -219,9 +254,97 @@ final class ProductPanel {
 			esc_html__( 'Remove', 'performant-3d-viewer' )
 		);
 		self::convert_notice( $model['id'], $name_id );
+		self::look( $field, $model, $invalid );
 		echo '<input type="hidden" class="perf3d-model__id" name="' . esc_attr( $field . '[id]' ) . '" value="' . esc_attr( (string) $model['id'] ) . '">';
 		echo '<input type="hidden" class="perf3d-model__poster-id" name="' . esc_attr( $field . '[poster]' ) . '" value="' . esc_attr( (string) $model['poster'] ) . '">';
 		echo '</li>';
+	}
+
+	/**
+	 * The row's "Look" fields: background colour, exposure and shadow intensity, closed unless one was not saved.
+	 *
+	 * @param string $field   The row's field name prefix.
+	 * @param array  $model   The model.
+	 * @param array  $invalid Names of the fields the last save did not keep.
+	 * @phpstan-param Model $model
+	 * @phpstan-param list<string> $invalid
+	 */
+	private static function look( string $field, array $model, array $invalid ): void {
+		$labels = self::look_labels();
+		$inputs = array(
+			'bg'       => array( 'type' => 'text' ),
+			'exposure' => array(
+				'type'        => 'number',
+				'min'         => '0.2',
+				'max'         => '3',
+				'step'        => '0.1',
+				'placeholder' => '1',
+			),
+			'shadow'   => array(
+				'type'        => 'number',
+				'min'         => '0',
+				'max'         => '2',
+				'step'        => '0.1',
+				'placeholder' => '0',
+			),
+		);
+
+		echo '<details class="perf3d-model__look"' . ( $invalid ? ' open' : '' ) . '><summary>' . esc_html__( 'Look', 'performant-3d-viewer' ) . '</summary>';
+		echo '<fieldset><legend class="screen-reader-text">' . esc_html__( 'Look', 'performant-3d-viewer' ) . '</legend>';
+		foreach ( $inputs as $key => $attributes ) {
+			$html = '';
+			foreach ( $attributes as $name => $value ) {
+				$html .= ' ' . $name . '="' . esc_attr( $value ) . '"';
+			}
+			printf(
+				'<p><label>%1$s <input class="perf3d-model__field perf3d-model__%2$s" data-field="%2$s" name="%3$s" value="%4$s"%5$s%6$s></label>%7$s</p>',
+				esc_html( $labels[ $key ] ),
+				esc_attr( $key ),
+				esc_attr( $field . '[' . $key . ']' ),
+				esc_attr( isset( $model[ $key ] ) ? (string) $model[ $key ] : '' ),
+				$html, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built above from escaped values.
+				in_array( $key, $invalid, true ) ? ' aria-invalid="true"' : '',
+				'bg' === $key ? '<span class="description">' . esc_html__( 'Empty: transparent.', 'performant-3d-viewer' ) . '</span>' : ''
+			);
+		}
+		echo '<span class="perf3d-model__invalid" aria-live="polite">';
+		foreach ( $invalid as $key ) {
+			/* translators: %s: the name of a field, e.g. Exposure. */
+			echo esc_html( sprintf( __( 'Not saved: %s was not valid.', 'performant-3d-viewer' ), $labels[ $key ] ) ) . ' ';
+		}
+		echo '</span></fieldset></details>';
+	}
+
+	/**
+	 * The look fields' labels, by field name.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function look_labels(): array {
+		return array(
+			'bg'       => __( 'Background colour', 'performant-3d-viewer' ),
+			'exposure' => __( 'Exposure', 'performant-3d-viewer' ),
+			'shadow'   => __( 'Shadow intensity', 'performant-3d-viewer' ),
+		);
+	}
+
+	/**
+	 * The fields the last save did not keep, by row, from the redirect's query argument. Only rows that are
+	 * numbers and fields on our list are kept, so nothing from the URL is printed.
+	 *
+	 * @return array<int, list<string>>
+	 */
+	private static function invalid_from_query(): array {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: only names from our own list are used.
+		$raw = isset( $_GET[ self::ARG_INVALID ] ) && is_string( $_GET[ self::ARG_INVALID ] ) ? sanitize_text_field( wp_unslash( $_GET[ self::ARG_INVALID ] ) ) : '';
+		$out = array();
+		foreach ( explode( ',', $raw ) as $pair ) {
+			$parts = explode( ':', $pair );
+			if ( 2 === count( $parts ) && ctype_digit( $parts[0] ) && isset( self::look_labels()[ $parts[1] ] ) ) {
+				$out[ (int) $parts[0] ][] = $parts[1];
+			}
+		}
+		return $out;
 	}
 
 	/**

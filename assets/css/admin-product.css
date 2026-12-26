@@ -76,3 +76,35 @@
 .perf3d-model__error[hidden] {
 	display: none;
 }
+
+/* The "Look" fields, closed until opened. */
+.perf3d-model__look {
+	grid-column: 1 / -1;
+}
+
+.perf3d-model__look summary {
+	cursor: pointer;
+}
+
+.perf3d-model__look fieldset {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.perf3d-model__look label {
+	display: block;
+}
+
+.perf3d-model__look input[type="number"] {
+	width: 5em;
+}
+
+.perf3d-model__look .wp-picker-container {
+	display: block;
+}
+
+.perf3d-model__invalid {
+	display: block;
+	color: #d63638;
+}
