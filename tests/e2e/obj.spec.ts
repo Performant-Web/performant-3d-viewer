@@ -24,7 +24,10 @@ async function expectLoaded( page: Page, scope = page.locator( 'body' ) ) {
 async function viewInSlide( page: Page, productUrl: string ) {
 	await page.goto( urlPath( productUrl ) );
 	const slide = page.locator( '.woocommerce-product-gallery__image.perf3d-slide' );
-	await expect( slide ).toHaveCount( 1 );
+	if ( 0 === ( await slide.count() ) ) {
+		const html = await page.locator( 'body' ).evaluate( ( el ) => ( el.querySelector( '.woocommerce-product-gallery' )?.outerHTML ?? el.outerHTML ).slice( 0, 1800 ) );
+		throw new Error( `No model slide. Fixture: ${ JSON.stringify( ids ) } Page: ${ html }` );
+	}
 	// The gallery is the main image, then the model's poster slide: the model's is the second thumbnail.
 	await page.locator( '.woocommerce-product-gallery .flex-control-thumbs img' ).nth( 1 ).click();
 	await expect( slide ).toHaveClass( /flex-active-slide/ );
