@@ -1,6 +1,6 @@
 <?php
 /**
- * Uploads: the three formats are allowed for users who can edit products, and checked by content.
+ * Uploads: the formats are allowed for users who can edit products, and checked by content.
  *
  * @package Performant\ThreeDViewer
  */
@@ -174,7 +174,6 @@ class UploadsTest extends WP_UnitTestCase {
 			'doc.pdf'     => "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
 			'png-as.jpg'  => self::png(),
 			'notes.txt'   => "Plain text.\n",
-			'model.obj'   => "v 0 0 0\n",
 			'archive.zip' => "PK\x05\x06" . str_repeat( "\0", 18 ),
 		);
 		if ( function_exists( 'imagecreatetruecolor' ) ) {
@@ -196,6 +195,73 @@ class UploadsTest extends WP_UnitTestCase {
 			$this->assertSame( 'image/jpeg', $with['photo.jpg']['type'] );
 		}
 		$this->assertSame( 'application/pdf', $with['doc.pdf']['type'] );
+	}
+
+	public function test_obj_files_pass_with_model_obj() {
+		$cases = array(
+			'minimal.obj' => "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",
+			'smooth.obj'  => "v 0 0 0\nvn 0 0 1\nvt 0 0\nvp 0.5\ns 1\nf 1/1/1 2/1/1 3/1/1\nl 1 2\np 3\n",
+			'blender.obj' => "# Blender v3.6\n# www.blender.org\nmtllib cube.mtl\no Cube\nv 1 1 1\nv -1 1 1\nv 1 -1 1\ng default\nusemtl Material\ns off\nf 1 2 3\n",
+			'crlf.obj'    => "v 0 0 0\r\nf 1 1 1\r\n",
+			'blank.obj'   => "\n\nv 0 0 0\n\n",
+		);
+		foreach ( $cases as $name => $bytes ) {
+			$result = $this->check( $bytes, $name );
+			$this->assertSame( 'obj', $result['ext'], $name );
+			$this->assertSame( 'model/obj', $result['type'], $name );
+		}
+	}
+
+	public function test_obj_files_that_are_not_obj_are_refused() {
+		$cases = array(
+			'png.obj'       => self::png(),
+			'nul.obj'       => "v 0 0 0\n\0\0\0",
+			'prose.obj'     => "v 0 0 0\nThis is a note about the model.\n",
+			'no-vertex.obj' => "f 1 2 3\n",
+			'empty.obj'     => '',
+		);
+		foreach ( $cases as $name => $bytes ) {
+			$result = $this->check( $bytes, $name );
+			$this->assertFalse( $result['ext'], $name );
+			$this->assertFalse( $result['type'], $name );
+		}
+	}
+
+	public function test_an_obj_line_cut_at_the_64_kb_edge_is_not_judged() {
+		// 8191 vertex lines are 65528 bytes, so the first 64 KB ends in the middle of 'Note: lo'.
+		$cut = str_repeat( "v 1 1 1\n", 8191 ) . 'Note: lo' . str_repeat( 'x', 100 ) . "\n";
+		$this->assertSame( 'obj', $this->check( $cut, 'cut.obj' )['ext'] );
+
+		$whole = "v 0 0 0\nNote: a whole line\n" . str_repeat( "v 1 1 1\n", 9000 );
+		$this->assertFalse( $this->check( $whole, 'whole.obj' )['ext'] );
+	}
+
+	public function test_mtl_files_pass_with_model_mtl() {
+		$bytes  = "# Material library\nnewmtl Material\nKd 0.8 0.8 0.8\nmap_Kd texture.png\n";
+		$result = $this->check( $bytes, 'cube.mtl' );
+		$this->assertSame( 'mtl', $result['ext'] );
+		$this->assertSame( 'model/mtl', $result['type'] );
+	}
+
+	public function test_mtl_files_without_a_material_are_refused() {
+		$cases = array(
+			'prose.mtl'  => "Colours for the chair, see the design notes.\n",
+			'binary.mtl' => self::png(),
+			'empty.mtl'  => '',
+		);
+		foreach ( $cases as $name => $bytes ) {
+			$result = $this->check( $bytes, $name );
+			$this->assertFalse( $result['ext'], $name );
+			$this->assertFalse( $result['type'], $name );
+		}
+	}
+
+	public function test_subscribers_get_no_obj_or_mtl_types() {
+		$subscriber = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$this->assertArrayNotHasKey( 'obj', get_allowed_mime_types( $subscriber ) );
+		$this->assertArrayNotHasKey( 'mtl', get_allowed_mime_types( $subscriber ) );
+		$this->assertArrayHasKey( 'obj', get_allowed_mime_types() );
+		$this->assertArrayHasKey( 'mtl', get_allowed_mime_types() );
 	}
 
 	/**

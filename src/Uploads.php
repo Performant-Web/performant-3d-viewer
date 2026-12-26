@@ -1,6 +1,6 @@
 <?php
 /**
- * Lets users who can edit products (or, without WooCommerce, edit posts and upload files) upload GLB, glTF and STL files, checked by content.
+ * Lets users who can edit products (or, without WooCommerce, edit posts and upload files) upload GLB, glTF, STL and OBJ files, and the MTL files that go with OBJ, checked by content.
  *
  * @package Performant\ThreeDViewer
  */
@@ -16,6 +16,14 @@ final class Uploads {
 	 * Largest glTF accepted. A bigger one almost always means the model belongs in a GLB.
 	 */
 	const GLTF_MAX_BYTES = 10 * MB_IN_BYTES;
+
+	/** How much of an OBJ or MTL file is read to judge it. */
+	const TEXT_HEAD_BYTES = 64 * KB_IN_BYTES;
+
+	/**
+	 * OBJ statements the reader knows, plus comments; the reader ignores others, so they don't refuse a file (SPEC §12 F7).
+	 */
+	const OBJ_STATEMENT = '/^(?:#|(?:v|vn|vt|vp|f|s|l|p|o|g|usemtl|mtllib)[ \t])/';
 
 	/**
 	 * Hook the filters.
@@ -39,7 +47,7 @@ final class Uploads {
 		if ( ! is_array( $mimes ) || ! self::user_may_upload( $user ) ) {
 			return $mimes;
 		}
-		return array_merge( $mimes, Formats::MIME_TYPES );
+		return array_merge( $mimes, Formats::MIME_TYPES, Formats::COMPANION_TYPES );
 	}
 
 	/**
@@ -59,11 +67,11 @@ final class Uploads {
 		if ( null === $ext || ! self::user_may_upload() ) {
 			return $data;
 		}
-		$valid = 'gltf' === $ext ? 'ok' === self::gltf_status( (string) $file ) : self::content_matches( $ext, (string) $file );
+		$valid = self::is_valid( $ext, (string) $file );
 
 		$data                    = is_array( $data ) ? $data : array();
 		$data['ext']             = $valid ? $ext : false;
-		$data['type']            = $valid ? Formats::MIME_TYPES[ $ext ] : false;
+		$data['type']            = $valid ? self::mime_for( $ext ) : false;
 		$data['proper_filename'] = false;
 		return $data;
 	}
@@ -85,6 +93,33 @@ final class Uploads {
 			$file['error'] = __( 'This glTF file needs separate files or is too large. Export the model as GLB (one file) and upload that.', 'performant-3d-viewer' );
 		}
 		return $file;
+	}
+
+	/**
+	 * Whether a file's content is what its extension says.
+	 *
+	 * @param string $ext  One of our extensions.
+	 * @param string $path Full path to the file.
+	 * @return bool
+	 */
+	private static function is_valid( $ext, $path ) {
+		if ( 'gltf' === $ext ) {
+			return 'ok' === self::gltf_status( $path );
+		}
+		if ( 'obj' === $ext || 'mtl' === $ext ) {
+			return self::is_text_model( $ext, $path );
+		}
+		return self::content_matches( $ext, $path );
+	}
+
+	/**
+	 * The MIME type of one of our extensions, models or companions.
+	 *
+	 * @param string $ext An extension from Formats::MIME_TYPES or Formats::COMPANION_TYPES.
+	 * @return string
+	 */
+	private static function mime_for( $ext ) {
+		return (string) ( Formats::MIME_TYPES[ $ext ] ?? Formats::COMPANION_TYPES[ $ext ] ?? '' );
 	}
 
 	/**
@@ -151,7 +186,8 @@ final class Uploads {
 	private static function our_extension( $filename, $mimes = null ) {
 		$checked = wp_check_filetype( $filename, $mimes );
 		$ext     = is_string( $checked['ext'] ) ? strtolower( $checked['ext'] ) : '';
-		if ( ! isset( Formats::MIME_TYPES[ $ext ] ) || Formats::MIME_TYPES[ $ext ] !== $checked['type'] ) {
+		$known   = array_merge( Formats::MIME_TYPES, Formats::COMPANION_TYPES );
+		if ( ! isset( $known[ $ext ] ) || $known[ $ext ] !== $checked['type'] ) {
 			return null;
 		}
 		return $ext;
@@ -171,6 +207,32 @@ final class Uploads {
 			return false;
 		}
 		return 'glb' === $ext ? self::is_glb( $head, $size ) : self::is_stl( $head, $size );
+	}
+
+	/**
+	 * OBJ or MTL text: no NUL byte in its first 64 KB, and the line that makes it that format. An OBJ's
+	 * lines must all be ones OBJ_STATEMENT allows. A line cut off at the 64 KB edge is not judged.
+	 *
+	 * @param string $ext  'obj' or 'mtl'.
+	 * @param string $path Full path to the file.
+	 * @return bool
+	 */
+	private static function is_text_model( $ext, $path ) {
+		$size = is_readable( $path ) ? filesize( $path ) : false;
+		$head = false === $size ? false : file_get_contents( $path, false, null, 0, self::TEXT_HEAD_BYTES ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local temporary upload.
+		if ( ! is_string( $head ) || false !== strpos( $head, "\0" ) ) {
+			return false;
+		}
+		$lines = explode( "\n", $head );
+		if ( $size > self::TEXT_HEAD_BYTES ) {
+			array_pop( $lines );
+		}
+		$lines = array_values( array_filter( array_map( 'trim', $lines ), static fn( string $line ): bool => '' !== $line ) );
+		if ( 'mtl' === $ext ) {
+			return array() !== preg_grep( '/^newmtl[ \t]/', $lines );
+		}
+		return array() !== preg_grep( '/^v[ \t]/', $lines )
+			&& array() === preg_grep( self::OBJ_STATEMENT, $lines, PREG_GREP_INVERT );
 	}
 
 	/**

@@ -21,5 +21,16 @@ final class Formats {
 		'glb'  => 'model/gltf-binary',
 		'gltf' => 'model/gltf+json',
 		'stl'  => 'model/stl',
+		'obj'  => 'model/obj',
+	);
+
+	/**
+	 * Companion files a model needs (OBJ's material library). They are uploaded to the media library,
+	 * but are not models: ProductModels and the viewer ignore them.
+	 *
+	 * @var array<string, string>
+	 */
+	const COMPANION_TYPES = array(
+		'mtl' => 'model/mtl',
 	);
 }
