@@ -1,0 +1,7 @@
+# CheckerCube.mtl: materials for CheckerCube.obj (CC0 1.0).
+newmtl Checker
+Kd 1 1 1
+map_Kd checker.png
+
+newmtl Red
+Kd 1 0 0

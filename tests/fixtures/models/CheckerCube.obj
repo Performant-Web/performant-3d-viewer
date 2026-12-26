@@ -1,0 +1,29 @@
+# CheckerCube: a cube 2 units wide with a textured front face and a plain red rest, made for the plugin tests (CC0 1.0).
+mtllib CheckerCube.mtl
+o CheckerCube
+v -1 -1 -1
+v 1 -1 -1
+v 1 1 -1
+v -1 1 -1
+v -1 -1 1
+v 1 -1 1
+v 1 1 1
+v -1 1 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+usemtl Checker
+f 5/1 6/2 7/3
+f 5/1 7/3 8/4
+usemtl Red
+f 1/1 4/2 3/3
+f 1/1 3/3 2/4
+f 2/1 3/2 7/3
+f 2/1 7/3 6/4
+f 1/1 5/2 8/3
+f 1/1 8/3 4/4
+f 3/1 4/2 8/3
+f 3/1 8/3 7/4
+f 1/1 2/2 6/3
+f 1/1 6/3 5/4

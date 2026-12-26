@@ -35,7 +35,26 @@ $perf3d_fixtures = array(
 	'BoxTextured-ktx2'            => 'BoxTextured-ktx2.glb',
 	'MetalRoughSpheresNoTextures' => 'MetalRoughSpheresNoTextures.glb',
 	'ChamferCube'                 => 'ChamferCube.stl',
+	'CheckerCube'                 => 'CheckerCube.obj',
 );
+
+// CheckerCube's OBJ names its MTL and texture by file name, and the conversion finds them by that name (#211):
+// they go in first, under their own names, so the OBJ's upload below finds them.
+foreach ( array( 'CheckerCube.mtl' => 'model/mtl', 'checker.png' => 'image/png' ) as $perf3d_companion => $perf3d_mime ) {
+	$perf3d_uploads = wp_upload_dir();
+	$perf3d_file    = $perf3d_uploads['path'] . '/' . $perf3d_companion;
+	copy( $perf3d_models . '/' . $perf3d_companion, $perf3d_file );
+	$perf3d_id = wp_insert_attachment(
+		array(
+			'post_title'     => pathinfo( $perf3d_companion, PATHINFO_FILENAME ),
+			'post_mime_type' => $perf3d_mime,
+			'post_status'    => 'inherit',
+			'guid'           => $perf3d_uploads['url'] . '/' . $perf3d_companion,
+		),
+		$perf3d_file
+	);
+	update_post_meta( $perf3d_id, $perf3d_marker, 1 );
+}
 
 foreach ( $perf3d_fixtures as $perf3d_name => $perf3d_source ) {
 	$perf3d_ext     = pathinfo( $perf3d_source, PATHINFO_EXTENSION );
@@ -46,13 +65,13 @@ foreach ( $perf3d_fixtures as $perf3d_name => $perf3d_source ) {
 	$perf3d_model = wp_insert_attachment(
 		array(
 			'post_title'     => $perf3d_name,
-			'post_mime_type' => array( 'gltf' => 'model/gltf+json', 'stl' => 'model/stl' )[ $perf3d_ext ] ?? 'model/gltf-binary',
+			'post_mime_type' => array( 'gltf' => 'model/gltf+json', 'stl' => 'model/stl', 'obj' => 'model/obj' )[ $perf3d_ext ] ?? 'model/gltf-binary',
 			'post_status'    => 'inherit',
 			'guid'           => $perf3d_uploads['url'] . '/' . basename( $perf3d_file ),
 		),
 		$perf3d_file
 	);
-	if ( 'stl' === $perf3d_ext ) {
+	if ( in_array( $perf3d_ext, array( 'stl', 'obj' ), true ) ) { // Its metadata makes the GLB the viewer shows.
 		wp_update_attachment_metadata( $perf3d_model, wp_generate_attachment_metadata( $perf3d_model, $perf3d_file ) );
 	}
 	update_post_meta( $perf3d_model, $perf3d_marker, 1 );
