@@ -102,7 +102,7 @@ test.describe( 'Product panel', () => {
 	test( 'set a background colour in "Look", update: the product page\'s viewer box has it', async ( { page, admin } ) => {
 		await openProduct( page, admin );
 		const row = box( page ).locator( '.perf3d-model' );
-		await row.getByText( 'Look', { exact: true } ).click();
+		await row.locator( 'summary', { hasText: 'Look' } ).click();
 		await row.getByRole( 'button', { name: /Select/ } ).click();
 		await row.locator( '.perf3d-model__bg' ).fill( '#ff0000' );
 		await page.locator( '#publish' ).click();
