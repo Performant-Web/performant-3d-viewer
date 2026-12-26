@@ -64,8 +64,25 @@ class ObjAttachmentsTest extends WP_UnitTestCase {
 	}
 
 	private function png( string $name = 'tex.png' ): int {
-		$png = (string) base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
-		return $this->upload( $name, $png, 'image/png' );
+		return $this->upload( $name, self::png_bytes(), 'image/png' );
+	}
+
+	private static function png_bytes(): string {
+		return (string) base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+	}
+
+	public function test_a_texture_name_with_an_underscore_matches_only_that_name() {
+		// The lookup's LIKE may also return myXtex.png (_ matches any one character); the exact base name must drop it.
+		$this->mtl( '1 1 1', 'my_tex.png' );
+		$this->png( 'my_tex.png' );
+		$this->upload( 'myXtex.png', 'decoy-texture-bytes', 'image/png' ); // Newer, so it would win if it matched.
+		$id   = $this->obj();
+		$path = path_join( wp_get_upload_dir()['basedir'], $this->meta( $id )['perf3d_glb'] );
+		$raw  = (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+
+		$this->assertStringContainsString( self::png_bytes(), $raw );
+		$this->assertStringNotContainsString( 'decoy-texture-bytes', $raw );
+		$this->assertArrayNotHasKey( 'perf3d_obj_missing', $this->meta( $id ) );
 	}
 
 	private function meta( int $id ): array {

@@ -164,6 +164,17 @@ class BlockTest extends WP_UnitTestCase {
 		$this->assertTrue( $get() );
 	}
 
+	public function test_the_rest_api_says_whether_an_obj_can_be_viewed() {
+		rest_get_server();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$obj = $this->attachment( 'model/obj', 'house.obj' );
+		$get = static fn() => rest_do_request( new \WP_REST_Request( 'GET', '/wp/v2/media/' . $obj ) )->get_data()['perf3d_viewable'];
+
+		$this->assertFalse( $get() );
+		wp_update_attachment_metadata( $obj, array( StlAttachments::META_GLB => '2026/12/house.obj.glb' ) );
+		$this->assertTrue( $get() );
+	}
+
 	/**
 	 * Nothing to show: no markup and nothing enqueued (SPEC §5.1).
 	 *
