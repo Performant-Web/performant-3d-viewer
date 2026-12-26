@@ -16,6 +16,7 @@ type Ids = { product: number; model: number; poster: number };
 const FIXTURES = 'wp-content/plugins/performant-3d-viewer/tests/e2e/fixtures';
 const MU_PLUGIN = 'wp-content/mu-plugins/perf3d-outbound-log.php';
 const LOG_DIR = 'wp-content/uploads/perf3d-e2e-outbound';
+const MUTATION = 'wp-content/mu-plugins/perf3d-outbound-mutation.php';
 const MODEL = 'perf3d-outbound-box';
 const SLUG = 'performant-3d-viewer';
 
@@ -259,6 +260,20 @@ test.describe( 'No outbound requests (QUALITY §3)', () => {
 		test( 'the published block page: start the viewer', async ( { page }, testInfo ) => {
 			await page.goto( blockPage );
 			await startViewer( page, '.wp-block-performant-viewer-3d', testInfo );
+		} );
+
+		// Evidence the check above can fail (QUALITY §8.1): a request made while the block renders must be reported with our file.
+		test( 'self-check: a request made while the block renders is caught', async ( { page } ) => {
+			oursSinceLastCheck();
+			testsCli( `cp ${ FIXTURES }/outbound-mutation.php ${ MUTATION }` );
+			let caught: string[];
+			try {
+				await page.goto( blockPage );
+				caught = oursSinceLastCheck();
+			} finally {
+				testsCli( `rm -f ${ MUTATION }` );
+			}
+			expect( caught.some( ( line ) => line.startsWith( 'https://example.com/perf3d-self-check (from ' ) && line.includes( 'src/' ) ) ).toBe( true );
 		} );
 	} );
 
