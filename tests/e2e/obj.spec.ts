@@ -26,8 +26,9 @@ async function viewInSlide( page: Page, productUrl: string ) {
 	await page.goto( urlPath( productUrl ) );
 	const slide = page.locator( '.woocommerce-product-gallery__image.perf3d-slide' );
 	// The gallery is the main image, then the model's poster slide: the model's is the second thumbnail.
+	const info = `stylesheet=${ testsCli( 'wp option get stylesheet' ).trim() } body=${ await page.locator( 'body' ).getAttribute( 'class' ) } slide=${ ( await slide.evaluate( ( el ) => el.parentElement?.outerHTML.slice( 0, 400 ) ) ) ?? '' }`;
 	const thumbs = page.locator( '.woocommerce-product-gallery .flex-control-thumbs img' );
-	await expect( thumbs, await page.locator( '.woocommerce-product-gallery' ).evaluate( ( el ) => el.outerHTML.slice( 0, 1500 ) ).catch( () => 'no gallery' ) ).toHaveCount( 2 );
+	await expect( thumbs, info ).toHaveCount( 2 );
 	await thumbs.nth( 1 ).click();
 	await expect( slide ).toHaveClass( /flex-active-slide/ );
 	await slide.getByRole( 'button', { name: 'View in 3D' } ).click();
