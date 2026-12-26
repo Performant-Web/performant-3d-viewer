@@ -83,10 +83,13 @@ test.describe( 'Front end without a model (SPEC §8)', () => {
 		const net = wp( 'eval "echo is_multisite() ? \'--network\' : \'\';"' );
 		// WP-Cron is held the same way (#72): the harness stops tagged requests spawning it, and the
 		// events that are due run here, before each state, so neither state measures a site mid-cron.
+		// Not silent (#140): a failing run throws with WP-CLI's output in the message, and every run's
+		// output (the event count) is attached below.
+		const cron: string[] = [];
 		const toggle = ( action: 'activate' | 'deactivate' ) => {
 			wp( `plugin ${ action } performant-3d-viewer ${ net }` );
 			testsCli( 'wp transient delete jetpack_connection_active_plugins_refresh >/dev/null 2>&1 || true' );
-			testsCli( 'wp cron event run --due-now >/dev/null 2>&1 || true' );
+			cron.push( wp( 'cron event run --due-now' ) );
 		};
 		try {
 			toggle( 'deactivate' );
@@ -96,6 +99,7 @@ test.describe( 'Front end without a model (SPEC §8)', () => {
 			await measure( 'inactive' );
 		} finally {
 			wp( `plugin activate performant-3d-viewer ${ net }` );
+			await testInfo.attach( 'wp-cron.txt', { body: cron.join( '\n---\n' ), contentType: 'text/plain' } );
 		}
 
 		const all = samples();
@@ -128,8 +132,13 @@ test.describe( 'Front end without a model (SPEC §8)', () => {
 		const detail = results
 			.map( ( { name, on, off } ) => `${ name }: active ${ on.queries } [${ on.samples.join( ', ' ) }], inactive ${ off.queries } [${ off.samples.join( ', ' ) }]` )
 			.join( '; ' );
+		// The detail goes on the first failing page only, so a red run shows it once, not once per page.
+		let shown = false;
 		for ( const { name, on, off } of results ) {
-			expect.soft( on.queries, `SPEC §8, +0 queries on ${ urls[ name ] }: ${ on.queries } active, ${ off.queries } inactive. Query counts, median [samples]: ${ detail }` ).toBe( off.queries );
+			const failing = on.queries !== off.queries;
+			const message = `SPEC §8, +0 queries on ${ urls[ name ] }: ${ on.queries } active, ${ off.queries } inactive.` + ( failing && ! shown ? ` Query counts, median [samples]: ${ detail }` : '' );
+			shown = shown || failing;
+			expect.soft( on.queries, message ).toBe( off.queries );
 		}
 	} );
 
