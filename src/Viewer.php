@@ -25,7 +25,8 @@ final class Viewer {
 	 *
 	 * @param int                  $model_id Attachment ID of a GLB, glTF or converted STL or OBJ file.
 	 * @param array<string, mixed> $args     poster (image attachment ID), alt (default: the model's title), class,
-	 *                                       poster_html (markup that replaces the poster; the caller escapes it).
+	 *                                       poster_html (markup that replaces the poster; the caller escapes it),
+	 *                                       appearance (cleaned bg, exposure and shadow, see Appearance).
 	 * @return string The markup, or '' when the attachment isn't a model the viewer shows.
 	 */
 	public static function render( int $model_id, array $args = array() ): string {
@@ -41,9 +42,13 @@ final class Viewer {
 				'alt'         => get_the_title( $model_id ),
 				'class'       => '',
 				'poster_html' => '',
+				'appearance'  => array(),
 			)
 		);
 		$alt  = (string) $args['alt'];
+
+		$look  = is_array( $args['appearance'] ) ? $args['appearance'] : array();
+		$style = Appearance::style( $look );
 
 		self::enqueue();
 
@@ -52,14 +57,15 @@ final class Viewer {
 		$classes = trim( 'perf3d-viewer ' . implode( ' ', $extra ) );
 
 		return sprintf(
-			'<div class="%1$s" data-perf3d-src="%2$s" data-perf3d-attributes="%3$s" %7$s>%4$s<button type="button" class="perf3d-viewer__start">%5$s</button><p class="perf3d-viewer__error" hidden>%6$s</p></div>',
+			'<div class="%1$s" data-perf3d-src="%2$s" data-perf3d-attributes="%3$s" %7$s%8$s>%4$s<button type="button" class="perf3d-viewer__start">%5$s</button><p class="perf3d-viewer__error" hidden>%6$s</p></div>',
 			esc_attr( $classes ),
 			esc_url( $url ),
-			esc_attr( (string) wp_json_encode( self::attributes( $model_id, $alt ) ) ),
+			esc_attr( (string) wp_json_encode( self::attributes( $model_id, $alt, $look ) ) ),
 			'' !== $args['poster_html'] ? (string) $args['poster_html'] : self::poster( (int) $args['poster'], $alt ),
 			esc_html__( 'View in 3D', 'performant-3d-viewer' ),
 			esc_html__( '3D view unavailable', 'performant-3d-viewer' ),
-			self::control_labels()
+			self::control_labels(),
+			'' === $style ? '' : ' style="' . esc_attr( $style ) . '"'
 		);
 	}
 
@@ -110,11 +116,12 @@ final class Viewer {
 	/**
 	 * The <model-viewer> attributes, apart from src.
 	 *
-	 * @param int    $model_id Attachment ID.
-	 * @param string $alt      Accessible description of the model.
+	 * @param int                 $model_id Attachment ID.
+	 * @param string              $alt      Accessible description of the model.
+	 * @param array<mixed, mixed> $look     Cleaned appearance values.
 	 * @return array<string, string|bool>
 	 */
-	private static function attributes( int $model_id, string $alt ): array {
+	private static function attributes( int $model_id, string $alt, array $look ): array {
 		$attributes = array(
 			'camera-controls'   => true,
 			'touch-action'      => 'pan-y',
@@ -125,6 +132,8 @@ final class Viewer {
 			// waits until the element is near the viewport: a slide the gallery has scrolled away never loads.
 			'loading'           => 'eager',
 		);
+		// Before the filter, so a filter sees them and can change them.
+		$attributes = array_merge( $attributes, Appearance::attributes( $look ) );
 
 		/**
 		 * Filters the attributes the loader puts on <model-viewer>. true prints a bare attribute; false leaves it out.

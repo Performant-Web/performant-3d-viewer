@@ -167,4 +167,24 @@ class StoredDataTest extends WP_UnitTestCase {
 			)
 		);
 	}
+
+	/**
+	 * An entry with the F8 keys reads back with them.
+	 */
+	public function test_an_entry_with_appearance_keys_reads_back_with_them() {
+		$glb    = $this->attachment( 'glb', 'model/gltf-binary' );
+		$stored = array(
+			array(
+				'id'       => $glb,
+				'poster'   => 0,
+				'after'    => 0,
+				'bg'       => '#ffffff',
+				'exposure' => 1.5,
+				'shadow'   => 1.0,
+			),
+		);
+		update_post_meta( $this->product, '_perf3d_models', $stored );
+
+		$this->assertSame( $stored, ProductModels::get( $this->product ) );
+	}
 }

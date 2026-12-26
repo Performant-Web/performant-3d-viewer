@@ -76,8 +76,9 @@ final class Shortcode {
 			$html .= Viewer::render(
 				$model['id'],
 				array(
-					'poster' => $model['poster'],
-					'class'  => $css_class,
+					'poster'     => $model['poster'],
+					'class'      => $css_class,
+					'appearance' => ProductModels::appearance( $model ),
 				)
 			);
 		}

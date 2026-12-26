@@ -177,7 +177,7 @@ final class Gallery {
 
 		$out = '';
 		foreach ( $slides as $slide ) {
-			$out .= $this->slide( $slide['id'], $slide['poster'] ?? 0, 0 === $index );
+			$out .= $this->slide( $slide['id'], $slide['poster'] ?? 0, 0 === $index, $slide['appearance'] ?? array() );
 		}
 		return $out;
 	}
@@ -186,18 +186,20 @@ final class Gallery {
 	 * One model slide: the attributes FlexSlider reads for the thumbnail, around the viewer, and the words
 	 * of full screen's "Previous" and "Next" (fullscreen.js walks the gallery's slides with them, #16).
 	 *
-	 * @param int  $model_id  Model attachment ID.
-	 * @param int  $poster_id Poster attachment ID, or 0.
-	 * @param bool $first     Whether the slide may be the first one shown (its poster then loads eagerly).
+	 * @param int                         $model_id  Model attachment ID.
+	 * @param int                         $poster_id Poster attachment ID, or 0.
+	 * @param bool                        $first     Whether the slide may be the first one shown (its poster then loads eagerly).
+	 * @param array<string, string|float> $look      Cleaned appearance values.
 	 * @return string The slide, or '' when the viewer can't show the model.
 	 */
-	private function slide( int $model_id, int $poster_id, bool $first ): string {
+	private function slide( int $model_id, int $poster_id, bool $first, array $look = array() ): string {
 		$alt    = get_the_title( $model_id );
 		$viewer = Viewer::render(
 			$model_id,
 			array(
 				'alt'         => $alt,
 				'poster_html' => $this->poster( $poster_id, $alt, $first ),
+				'appearance'  => $look,
 			)
 		);
 		if ( '' === $viewer ) {

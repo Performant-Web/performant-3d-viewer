@@ -248,4 +248,13 @@ class GalleryTest extends WP_UnitTestCase {
 
 		$this->assertSame( $this->image_html( $images[0] ), $html );
 	}
+
+	public function test_a_models_background_styles_its_slide_viewer() {
+		$images        = array( $this->image( 'a' ) );
+		$list          = $this->one( $this->model( 'model-1' ), 0, 1 );
+		$list[0]['bg'] = '#fff';
+		Gallery::for_product( $this->product( $images, $list ) );
+
+		$this->assertStringContainsString( 'style="background-color:#ffffff"', $this->gallery( $images ) );
+	}
 }

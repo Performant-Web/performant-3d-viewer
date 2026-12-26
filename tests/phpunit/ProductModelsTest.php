@@ -326,4 +326,63 @@ class ProductModelsTest extends WP_UnitTestCase {
 			ProductModels::slides( array( 12, 11 ), array() )
 		);
 	}
+
+	public function test_valid_appearance_keys_are_kept_and_invalid_ones_dropped() {
+		$id    = $this->model();
+		$saved = ProductModels::set(
+			$this->product,
+			array(
+				array(
+					'id'       => $id,
+					'poster'   => 0,
+					'after'    => 0,
+					'bg'       => '#ABC',
+					'exposure' => '9',
+					'shadow'   => '1.5',
+				),
+			)
+		);
+
+		$this->assertSame(
+			array(
+				array(
+					'id'     => $id,
+					'poster' => 0,
+					'after'  => 0,
+					'bg'     => '#abc',
+					'shadow' => 1.5,
+				),
+			),
+			$saved
+		);
+		$this->assertSame( $saved, ProductModels::get( $this->product ) );
+	}
+
+	public function test_an_entry_without_appearance_keys_keeps_exactly_the_v0_1_shape() {
+		$id = $this->model();
+		ProductModels::set(
+			$this->product,
+			array(
+				array(
+					'id'       => $id,
+					'poster'   => 0,
+					'after'    => 2,
+					'exposure' => 1,
+					'shadow'   => 0,
+					'bg'       => 'transparent',
+				),
+			)
+		);
+
+		$this->assertSame(
+			array(
+				array(
+					'id'     => $id,
+					'poster' => 0,
+					'after'  => 2,
+				),
+			),
+			ProductModels::get( $this->product )
+		);
+	}
 }
