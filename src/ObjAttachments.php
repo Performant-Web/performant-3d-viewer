@@ -178,23 +178,22 @@ final class ObjAttachments {
 		$ext  = false === $dot ? '' : substr( $name, $dot );
 		$ids  = get_posts(
 			array(
-				'post_type'        => 'attachment',
-				'post_status'      => 'inherit',
-				'post_mime_type'   => $mime,
-				'posts_per_page'   => -1,
-				'fields'           => 'ids',
-				'orderby'          => array(
+				'post_type'      => 'attachment',
+				'post_status'    => 'inherit',
+				'post_mime_type' => $mime,
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'orderby'        => array(
 					'post_date' => 'DESC',
 					'ID'        => 'DESC',
 				),
-				'meta_query'       => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- One lookup per file name, at upload only.
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- One lookup per file name, at upload only.
 					array(
 						'key'     => '_wp_attached_file',
 						'value'   => $stem,
 						'compare' => 'LIKE',
 					),
 				),
-				'suppress_filters' => true,
 			)
 		);
 		foreach ( $ids as $id ) {
