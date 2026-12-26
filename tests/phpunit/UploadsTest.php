@@ -199,11 +199,11 @@ class UploadsTest extends WP_UnitTestCase {
 
 	public function test_obj_files_pass_with_model_obj() {
 		$cases = array(
-			'minimal.obj'  => "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",
-			'smooth.obj'   => "v 0 0 0\nvn 0 0 1\nvt 0 0\nvp 0.5\ns 1\nf 1/1/1 2/1/1 3/1/1\nl 1 2\np 3\n",
-			'blender.obj'  => "# Blender v3.6\n# www.blender.org\nmtllib cube.mtl\no Cube\nv 1 1 1\nv -1 1 1\nv 1 -1 1\ng default\nusemtl Material\ns off\nf 1 2 3\n",
-			'crlf.obj'     => "v 0 0 0\r\nf 1 1 1\r\n",
-			'blank.obj'    => "\n\nv 0 0 0\n\n",
+			'minimal.obj' => "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",
+			'smooth.obj'  => "v 0 0 0\nvn 0 0 1\nvt 0 0\nvp 0.5\ns 1\nf 1/1/1 2/1/1 3/1/1\nl 1 2\np 3\n",
+			'blender.obj' => "# Blender v3.6\n# www.blender.org\nmtllib cube.mtl\no Cube\nv 1 1 1\nv -1 1 1\nv 1 -1 1\ng default\nusemtl Material\ns off\nf 1 2 3\n",
+			'crlf.obj'    => "v 0 0 0\r\nf 1 1 1\r\n",
+			'blank.obj'   => "\n\nv 0 0 0\n\n",
 		);
 		foreach ( $cases as $name => $bytes ) {
 			$result = $this->check( $bytes, $name );
@@ -214,11 +214,11 @@ class UploadsTest extends WP_UnitTestCase {
 
 	public function test_obj_files_that_are_not_obj_are_refused() {
 		$cases = array(
-			'png.obj'      => self::png(),
-			'nul.obj'      => "v 0 0 0\n\0\0\0",
-			'prose.obj'    => "v 0 0 0\nThis is a note about the model.\n",
+			'png.obj'       => self::png(),
+			'nul.obj'       => "v 0 0 0\n\0\0\0",
+			'prose.obj'     => "v 0 0 0\nThis is a note about the model.\n",
 			'no-vertex.obj' => "f 1 2 3\n",
-			'empty.obj'    => '',
+			'empty.obj'     => '',
 		);
 		foreach ( $cases as $name => $bytes ) {
 			$result = $this->check( $bytes, $name );
@@ -228,8 +228,8 @@ class UploadsTest extends WP_UnitTestCase {
 	}
 
 	public function test_an_obj_line_cut_at_the_64_kb_edge_is_not_judged() {
-		// 8191 vertex lines are 65528 bytes, so the first 64 KB ends in the middle of "Note: lo".
-		$cut = str_repeat( "v 1 1 1\n", 8191 ) . "Note: lo" . str_repeat( 'x', 100 ) . "\n";
+		// 8191 vertex lines are 65528 bytes, so the first 64 KB ends in the middle of 'Note: lo'.
+		$cut = str_repeat( "v 1 1 1\n", 8191 ) . 'Note: lo' . str_repeat( 'x', 100 ) . "\n";
 		$this->assertSame( 'obj', $this->check( $cut, 'cut.obj' )['ext'] );
 
 		$whole = "v 0 0 0\nNote: a whole line\n" . str_repeat( "v 1 1 1\n", 9000 );
@@ -237,7 +237,7 @@ class UploadsTest extends WP_UnitTestCase {
 	}
 
 	public function test_mtl_files_pass_with_model_mtl() {
-		$bytes = "# Material library\nnewmtl Material\nKd 0.8 0.8 0.8\nmap_Kd texture.png\n";
+		$bytes  = "# Material library\nnewmtl Material\nKd 0.8 0.8 0.8\nmap_Kd texture.png\n";
 		$result = $this->check( $bytes, 'cube.mtl' );
 		$this->assertSame( 'mtl', $result['ext'] );
 		$this->assertSame( 'model/mtl', $result['type'] );

@@ -47,7 +47,17 @@ class ProductModelsTest extends WP_UnitTestCase {
 
 	public function test_an_mtl_companion_is_not_a_model() {
 		$mtl = $this->attachment( 'cube-' . wp_generate_password( 6, false ) . '.mtl', 'model/mtl' );
-		update_post_meta( $this->product, ProductModels::META_KEY, array( array( 'id' => $mtl, 'poster' => 0, 'after' => 0 ) ) );
+		update_post_meta(
+			$this->product,
+			ProductModels::META_KEY,
+			array(
+				array(
+					'id'     => $mtl,
+					'poster' => 0,
+					'after'  => 0,
+				),
+			)
+		);
 
 		$this->assertSame( array(), ProductModels::get( $this->product ) );
 	}

@@ -106,7 +106,7 @@ A glTF file (.gltf) that points to other files (a .bin buffer or texture images)
 
 = Sorry, you are not allowed to upload this file type. =
 
-WordPress shows this message when it refuses a file. For a GLB, glTF or STL file there are two causes.
+WordPress shows this message when it refuses a file. For a GLB, glTF, STL or OBJ file there are two causes.
 
 * Your account may not upload models. With WooCommerce, users who can edit products (shop managers and administrators) can. Without WooCommerce, users who can edit posts and upload files (editors and administrators) can. A developer can change this with the `perf3d_upload_capability` filter.
 * The file's content doesn't match its extension: for example a renamed file, a file that was cut short while copying, or a glTF version 1 file. Each file is checked by what is inside, not by its name. Export the model again from your 3D or CAD tool, as GLB if you can, and upload the new file.
@@ -129,7 +129,7 @@ The "3D models" box shows this instead of its add button when the product has as
 
 * `perf3d_viewer_attributes`: the attributes the viewer gets (for example `camera-controls`, `touch-action`, `tone-mapping`, `environment-image` and `loading`), and the model's attachment ID. Return the attribute array.
 * `perf3d_max_models`: the most models one product can have. Default 10; it gets the product ID.
-* `perf3d_upload_capability`: the capability needed to upload GLB, glTF and STL files. Default `edit_products`, or `upload_files` (together with `edit_posts`) when WooCommerce isn't active.
+* `perf3d_upload_capability`: the capability needed to upload GLB, glTF, STL and OBJ files, and the MTL files that go with OBJ. Default `edit_products`, or `upload_files` (together with `edit_posts`) when WooCommerce isn't active.
 * `perf3d_stl_max_triangles`: the most triangles an STL file may have to be converted to a GLB model. Default 2,000,000.
 
 == Privacy ==
@@ -152,7 +152,7 @@ Deleting the plugin removes which models are shown on which products and the GLB
 * Fix: pages without a 3D model no longer run an extra database query for WooCommerce's compatibility list.
 * Fix: once a model has loaded, its poster image no longer shows behind it, in the page or in full screen. The poster still shows while the model loads and again if it fails.
 * Fix: a model whose gallery slide is out of view when "View in 3D" is pressed now loads, instead of waiting until it scrolls into view.
-* New: users who can edit products can upload GLB, glTF and STL files to the media library; each file is checked by its content.
+* New: users who can edit products can upload GLB, glTF, STL and OBJ files, and the MTL files that go with OBJ, to the media library; each file is checked by its content.
 * New: the 3D Viewer block lets an editor choose an STL model, as the shortcode and the product gallery already do. An STL that couldn't be converted shows a note in the editor and nothing on the page.
 * New: the plugin works without WooCommerce as a plain 3D viewer through the shortcode; without WooCommerce, users who can edit posts and upload files can upload models. The product gallery and the 3D models box appear when WooCommerce is active.
 * New: an uploaded STL file (binary or ASCII) is converted once to a GLB model beside it, light grey with a default material, for the viewer. The STL itself stays in the media library unchanged. Files over 2,000,000 triangles are not converted (filter `perf3d_stl_max_triangles`).
