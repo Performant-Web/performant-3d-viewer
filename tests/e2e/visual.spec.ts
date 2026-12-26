@@ -6,8 +6,9 @@ import { testsCli } from './utils/debug-log';
 // from a fixed camera, compared with the committed baselines in visual.spec.ts-snapshots/. A change to how a
 // model renders fails here. To accept one on purpose, regenerate the baselines in the dev image with
 // --update-snapshots and show the before and after images in the PR.
+// CheckerCube is an OBJ with an MTL and a texture (#211): red faces and a checker face.
 // ChamferCube is an STL: the viewer shows the GLB StlAttachments made from it, with its default material (#26).
-const MODELS = [ 'Box', 'Box-draco', 'BoxTextured', 'BoxTextured-gltf', 'BoxTextured-ktx2', 'MetalRoughSpheresNoTextures', 'ChamferCube' ] as const;
+const MODELS = [ 'Box', 'Box-draco', 'BoxTextured', 'BoxTextured-gltf', 'BoxTextured-ktx2', 'MetalRoughSpheresNoTextures', 'ChamferCube', 'CheckerCube' ] as const;
 type Name = ( typeof MODELS )[ number ];
 
 // The baseline each model is compared with. BoxTextured-gltf is the same box as a self-contained .gltf (#84): it

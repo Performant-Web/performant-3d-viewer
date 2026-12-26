@@ -9,3 +9,5 @@
 - `ChamferCube.stl`: a 20 mm cube with its four vertical edges chamfered (28 triangles, binary STL), made for this plugin's tests and dedicated to the public domain ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). The STL fixture for #26: the viewer shows the GLB `StlAttachments` makes from it.
 
 `BoxTextured.glb`, `BoxTextured-ktx2.glb`, `MetalRoughSpheresNoTextures.glb` and `ChamferCube.stl` are the visual-regression fixtures (`tests/e2e/visual.spec.ts`, #17). `BoxTextured.gltf` is compared there with the `BoxTextured.glb` baseline: the same model must render the same as GLB or glTF (#84).
+
+- `CheckerCube.obj`, `CheckerCube.mtl`, `checker.png`: a 2-unit cube with two materials (the front face textured with `checker.png`, a 64 × 64 two-colour checkerboard; the other five faces a plain red `Kd`), made for this plugin's tests and dedicated to the public domain ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). The OBJ fixture for #211 (e2e `obj.spec.ts` and the visual-regression baseline). Upload the MTL and the PNG before the OBJ, so its conversion finds them.

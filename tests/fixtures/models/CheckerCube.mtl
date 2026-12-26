@@ -1,0 +1,7 @@
+# CC0 1.0
+newmtl Checker
+Kd 1 1 1
+map_Kd checker.png
+
+newmtl Red
+Kd 0.8 0.1 0.1

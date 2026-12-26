@@ -5,7 +5,7 @@
  * Setup copies each fixture model into uploads, makes its attachment directly, and a page per model whose
  * shortcode prints Viewer::render() with the viewer's real defaults (no poster). It prints the pages' URLs as JSON.
  * `BoxTextured-gltf` is the same box as a self-contained .gltf (#84), keyed by name; the others are GLBs.
- * The STL gets its metadata generated, so StlAttachments makes the GLB the viewer shows (#26).
+ * The STL and the OBJ get their metadata generated, so their GLBs are made for the viewer (#26, #211).
  *
  * @package Performant\ThreeDViewer
  */
@@ -35,7 +35,25 @@ $perf3d_fixtures = array(
 	'BoxTextured-ktx2'            => 'BoxTextured-ktx2.glb',
 	'MetalRoughSpheresNoTextures' => 'MetalRoughSpheresNoTextures.glb',
 	'ChamferCube'                 => 'ChamferCube.stl',
+	'CheckerCube'                 => 'CheckerCube.obj',
 );
+
+// The OBJ's MTL and texture go into the media library first, under the names the OBJ asks for (#211).
+foreach ( array( 'CheckerCube.mtl' => 'model/mtl', 'checker.png' => 'image/png' ) as $perf3d_name => $perf3d_mime ) {
+	$perf3d_uploads = wp_upload_dir();
+	$perf3d_file    = $perf3d_uploads['path'] . '/' . $perf3d_name;
+	copy( $perf3d_models . '/' . $perf3d_name, $perf3d_file );
+	$perf3d_part = wp_insert_attachment(
+		array(
+			'post_title'     => $perf3d_name,
+			'post_mime_type' => $perf3d_mime,
+			'post_status'    => 'inherit',
+			'guid'           => $perf3d_uploads['url'] . '/' . $perf3d_name,
+		),
+		$perf3d_file
+	);
+	update_post_meta( $perf3d_part, $perf3d_marker, 1 );
+}
 
 foreach ( $perf3d_fixtures as $perf3d_name => $perf3d_source ) {
 	$perf3d_ext     = pathinfo( $perf3d_source, PATHINFO_EXTENSION );
@@ -46,13 +64,13 @@ foreach ( $perf3d_fixtures as $perf3d_name => $perf3d_source ) {
 	$perf3d_model = wp_insert_attachment(
 		array(
 			'post_title'     => $perf3d_name,
-			'post_mime_type' => array( 'gltf' => 'model/gltf+json', 'stl' => 'model/stl' )[ $perf3d_ext ] ?? 'model/gltf-binary',
+			'post_mime_type' => array( 'gltf' => 'model/gltf+json', 'stl' => 'model/stl', 'obj' => 'model/obj' )[ $perf3d_ext ] ?? 'model/gltf-binary',
 			'post_status'    => 'inherit',
 			'guid'           => $perf3d_uploads['url'] . '/' . basename( $perf3d_file ),
 		),
 		$perf3d_file
 	);
-	if ( 'stl' === $perf3d_ext ) {
+	if ( in_array( $perf3d_ext, array( 'stl', 'obj' ), true ) ) {
 		wp_update_attachment_metadata( $perf3d_model, wp_generate_attachment_metadata( $perf3d_model, $perf3d_file ) );
 	}
 	update_post_meta( $perf3d_model, $perf3d_marker, 1 );
