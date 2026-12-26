@@ -60,7 +60,7 @@
 	function Preview( { model, poster } ) {
 		const name = fileName( model );
 		// An STL the viewer can't show yet: the front end prints nothing for it, so say where to convert it (#94).
-		const notReady = !! model && model.mime_type === FORMATS.stl && model.perf3d_viewable === false;
+		const notReady = !! model && ( model.mime_type === FORMATS.stl || model.mime_type === FORMATS.obj ) && model.perf3d_viewable === false;
 		return el(
 			'figure',
 			{ className: 'perf3d-block-preview', style: { margin: 0 } },
@@ -69,7 +69,7 @@
 				: el( 'div', { 'aria-hidden': true, style: { aspectRatio: '1 / 1', background: '#f0f0f0', border: '1px solid #ddd' } } ),
 			el( 'figcaption', null, name || __( 'Loading…', 'performant-3d-viewer' ) ),
 			notReady
-				? el( 'p', { className: 'perf3d-block-preview__notice' }, __( 'This STL isn\'t ready for 3D view yet. Open it in the product\'s 3D models box to convert it again.', 'performant-3d-viewer' ) )
+				? el( 'p', { className: 'perf3d-block-preview__notice' }, __( 'This file isn\'t ready for 3D view yet. Open it in the product\'s 3D models box to convert it again.', 'performant-3d-viewer' ) )
 				: null
 		);
 	}

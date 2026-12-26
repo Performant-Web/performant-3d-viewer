@@ -59,12 +59,12 @@ final class StlAttachments {
 		$metadata = is_array( $metadata ) ? $metadata : array();
 		unset( $metadata[ self::META_GLB ], $metadata[ self::META_ERROR ] );
 
-		$glb    = self::free_name( $stl . '.glb' );
+		$glb    = GlbFiles::free_name( $stl . '.glb' );
 		$temp   = $glb . '.' . wp_generate_password( 8, false ) . '.tmp';
 		$max    = self::max_triangles();
 		$result = StlToGlb::convert( $stl, $temp, $max );
 		if ( '' === $result && rename( $temp, $glb ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Same folder, so the GLB appears whole or not at all.
-			$metadata[ self::META_GLB ] = self::relative( $glb );
+			$metadata[ self::META_GLB ] = GlbFiles::relative( $glb );
 			return $metadata;
 		}
 		if ( file_exists( $temp ) ) {
@@ -84,15 +84,7 @@ final class StlAttachments {
 	 * @return void
 	 */
 	public static function delete_glb( $attachment_id ) {
-		$metadata = wp_get_attachment_metadata( (int) $attachment_id );
-		if ( ! is_array( $metadata ) || empty( $metadata[ self::META_GLB ] ) || ! is_string( $metadata[ self::META_GLB ] ) ) {
-			return;
-		}
-		$basedir = wp_get_upload_dir()['basedir'];
-		$glb     = path_join( $basedir, $metadata[ self::META_GLB ] );
-		if ( '.glb' === strtolower( substr( $glb, -4 ) ) ) {
-			wp_delete_file_from_directory( $glb, $basedir );
-		}
+		GlbFiles::delete( (int) $attachment_id );
 	}
 
 	/**
@@ -108,31 +100,5 @@ final class StlAttachments {
 		 * @param int $max Default 2,000,000.
 		 */
 		return max( 1, (int) apply_filters( 'perf3d_stl_max_triangles', self::MAX_TRIANGLES ) );
-	}
-
-	/**
-	 * $path, or $path with -1, -2, … before '.glb' if that name is taken.
-	 *
-	 * @param string $path Wanted path, ending in '.glb'.
-	 * @return string
-	 */
-	private static function free_name( $path ) {
-		$stem = substr( $path, 0, -4 );
-		$i    = 0;
-		while ( file_exists( $path ) ) {
-			$path = $stem . '-' . ( ++$i ) . '.glb';
-		}
-		return $path;
-	}
-
-	/**
-	 * A path relative to the uploads folder.
-	 *
-	 * @param string $path Absolute path inside the uploads folder.
-	 * @return string
-	 */
-	private static function relative( $path ) {
-		$basedir = trailingslashit( wp_get_upload_dir()['basedir'] );
-		return 0 === strpos( $path, $basedir ) ? substr( $path, strlen( $basedir ) ) : wp_basename( $path );
 	}
 }

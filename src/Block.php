@@ -26,7 +26,7 @@ final class Block {
 	}
 
 	/**
-	 * Tells the block editor whether the viewer can show an attachment: false for an STL with no GLB made from it,
+	 * Tells the block editor whether the viewer can show an attachment: false for an STL or OBJ with no GLB made from it,
 	 * so the editor can say so instead of previewing a model that won't show (#94).
 	 */
 	public static function register_rest_field(): void {
@@ -36,7 +36,7 @@ final class Block {
 			array(
 				'get_callback' => static function ( array $item ): bool {
 					$mime = get_post_mime_type( (int) $item['id'] );
-					if ( Formats::MIME_TYPES['stl'] !== $mime ) {
+					if ( ! in_array( $mime, array( Formats::MIME_TYPES['stl'], Formats::MIME_TYPES['obj'] ), true ) ) {
 						return true;
 					}
 					$metadata = wp_get_attachment_metadata( (int) $item['id'] );

@@ -30,6 +30,7 @@ final class Plugin {
 
 		Uploads::register();
 		StlAttachments::register();
+		ObjAttachments::register();
 		add_action( 'init', array( Shortcode::class, 'register' ) );
 		add_action( 'init', array( Block::class, 'register' ) );
 		// Fires inside WooCommerce::init() on init, after this boot on plugins_loaded.

@@ -94,6 +94,15 @@ Tell us about any theme where the model doesn't appear.
 
 Deleting the plugin removes which models are shown on which products. Your uploaded models and images stay in the media library. The GLB files the plugin made from your STL files are deleted too; the STL files stay.
 
+= OBJ models =
+
+An OBJ file is converted once, when you upload it, to a GLB model beside it. Upload its MTL file and its texture images to the media library first (the OBJ looks them up by file name) to get the colours and textures. Without them the model shows with the default material, and the "3D models" box says which file is missing; upload it and choose "Convert again". If the conversion fails, the box says why, with "Convert again":
+
+* The OBJ has more than 2,000,000 triangles (filter `perf3d_obj_max_triangles`).
+* The OBJ file could not be read.
+* The file has no faces.
+* The OBJ's texture images are larger than 32 MB together (filter `perf3d_obj_max_texture_bytes`).
+
 = 3D view unavailable =
 
 Shoppers see this under the poster when the 3D viewer can't start. Either their browser has no WebGL (it is turned off, or the device is too old), or the model file can't be loaded: it was moved or deleted, or a security plugin, firewall or CDN rule blocks it.
@@ -131,6 +140,8 @@ The "3D models" box shows this instead of its add button when the product has as
 * `perf3d_max_models`: the most models one product can have. Default 10; it gets the product ID.
 * `perf3d_upload_capability`: the capability needed to upload GLB, glTF, STL and OBJ files, and the MTL files that go with OBJ. Default `edit_products`, or `upload_files` (together with `edit_posts`) when WooCommerce isn't active.
 * `perf3d_stl_max_triangles`: the most triangles an STL file may have to be converted to a GLB model. Default 2,000,000.
+* `perf3d_obj_max_triangles`: the most triangles an OBJ file may have to be converted to a GLB model. Default 2,000,000.
+* `perf3d_obj_max_texture_bytes`: the most bytes of texture images one OBJ may use together. Default 32 MB.
 
 == Privacy ==
 
@@ -169,4 +180,5 @@ Deleting the plugin removes which models are shown on which products and the GLB
 * Docs: a Privacy section in the readme says what the plugin stores and that nothing leaves your site.
 * Docs: a "Showing a model outside the product gallery" section says how to add the block or the shortcode, and what each shortcode attribute does.
 * New: STL models work wherever a GLB does: the "3D models" box, the product gallery and the shortcode show the GLB made from the STL. An STL that couldn't be converted shows why in the box, with a "Convert again" button. If that request fails, the box says so and the button can be used again.
+* New: an uploaded OBJ file is converted once to a GLB model, with the colours and textures of its MTL and images from the media library, and shows in the "3D models" box, the gallery, the shortcode and the block as an STL does.
 * Fix: on an iPhone, full screen from a model slide in the product gallery now covers the screen at once. It used to start one slide-width to the side while the slider eased back, and leaving made the slider glide in.
