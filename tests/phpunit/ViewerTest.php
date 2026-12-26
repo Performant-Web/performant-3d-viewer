@@ -161,4 +161,37 @@ class ViewerTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '&quot;alt&quot;:&quot;Chair&quot;', $html );
 		$this->assertSame( '', do_shortcode( '[performant_3d_viewer]' ) );
 	}
+
+	public function test_an_entry_without_appearance_prints_the_v0_1_markup() {
+		$html = Viewer::render( $this->model() );
+
+		$this->assertStringContainsString( '" data-perf3d-fullscreen="Full screen" data-perf3d-exit="Exit full screen" data-perf3d-reset="Reset view"><', $html );
+		$this->assertStringNotContainsString( 'style=', $html );
+		$this->assertStringNotContainsString( 'shadow-intensity', $html );
+		$this->assertStringNotContainsString( 'exposure', $html );
+	}
+
+	public function test_a_background_styles_the_box_and_the_filter_sees_exposure() {
+		$seen = array();
+		add_filter(
+			'perf3d_viewer_attributes',
+			static function ( $attributes ) use ( &$seen ) {
+				$seen = $attributes;
+				return $attributes;
+			}
+		);
+
+		$html = Viewer::render(
+			$this->model(),
+			array(
+				'appearance' => array(
+					'bg'       => '#ffffff',
+					'exposure' => 1.5,
+				),
+			)
+		);
+
+		$this->assertStringContainsString( 'style="background-color:#ffffff"', $html );
+		$this->assertSame( '1.5', $seen['exposure'] );
+	}
 }

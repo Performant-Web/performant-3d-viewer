@@ -13,8 +13,8 @@ namespace Performant\ThreeDViewer;
  *
  * Works on any post ID, so it needs no WooCommerce.
  *
- * @phpstan-type Model array{id: int, poster: int, after: int}
- * @phpstan-type Slide array{type: string, id: int, poster?: int}
+ * @phpstan-type Model array{id: int, poster: int, after: int, bg?: string, exposure?: float, shadow?: float}
+ * @phpstan-type Slide array{type: string, id: int, poster?: int, appearance?: array<string, string|float>}
  */
 final class ProductModels {
 
@@ -104,11 +104,17 @@ final class ProductModels {
 
 		$at = array_fill( 0, $count + 1, array() );
 		foreach ( $models as $model ) {
-			$at[ min( max( 0, (int) $model['after'] ), $count ) ][] = array(
+			$slide = array(
 				'type'   => 'model',
 				'id'     => (int) $model['id'],
 				'poster' => (int) $model['poster'],
 			);
+
+			$look = self::appearance( $model );
+			if ( array() !== $look ) {
+				$slide['appearance'] = $look;
+			}
+			$at[ min( max( 0, (int) $model['after'] ), $count ) ][] = $slide;
 		}
 
 		$slides = array();
@@ -122,6 +128,16 @@ final class ProductModels {
 			}
 		}
 		return $slides;
+	}
+
+	/**
+	 * The entry's appearance settings (bg, exposure, shadow), if it has any.
+	 *
+	 * @param array<mixed, mixed> $model An entry from get().
+	 * @return array<string, string|float>
+	 */
+	public static function appearance( array $model ): array {
+		return Appearance::clean( $model )['values'];
 	}
 
 	/**
@@ -140,12 +156,25 @@ final class ProductModels {
 			if ( ! self::is_model( $id ) ) {
 				continue;
 			}
-			$poster   = self::to_int( $entry['poster'] ?? 0 );
-			$models[] = array(
+			$poster = self::to_int( $entry['poster'] ?? 0 );
+			$model  = array(
 				'id'     => $id,
 				'poster' => self::is_image( $poster ) ? $poster : 0,
 				'after'  => max( 0, self::to_int( $entry['after'] ?? 0 ) ),
 			);
+
+			// Only the keys that are set, so an entry saved by v0.1 keeps its shape.
+			$look = Appearance::clean( $entry )['values'];
+			if ( isset( $look['bg'] ) ) {
+				$model['bg'] = (string) $look['bg'];
+			}
+			if ( isset( $look['exposure'] ) ) {
+				$model['exposure'] = (float) $look['exposure'];
+			}
+			if ( isset( $look['shadow'] ) ) {
+				$model['shadow'] = (float) $look['shadow'];
+			}
+			$models[] = $model;
 		}
 		return $models;
 	}
