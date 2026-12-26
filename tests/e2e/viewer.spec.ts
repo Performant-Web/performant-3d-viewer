@@ -49,8 +49,10 @@ test.describe( 'Viewer', () => {
 	test( 'before any interaction: the loader, the stylesheet and the poster only', async ( { page } ) => {
 		const urls = recordRequests( page );
 		const loader = page.waitForResponse( ( response ) => response.url().includes( '/assets/js/loader.js' ) );
+		const poster = page.waitForResponse( ( response ) => response.url().includes( 'perf3d-e2e-poster' ) );
 		await page.goto( path( pages.box ) );
-		await page.waitForLoadState( 'networkidle' );
+		await Promise.all( [ loader, poster ] );
+		await expect( page.getByRole( 'button', { name: 'View in 3D' } ) ).toBeVisible();
 
 		expect( urls.some( ( url ) => url.includes( '/performant-3d-viewer/assets/js/loader.js' ) ) ).toBe( true );
 		expect( urls.some( ( url ) => url.includes( '/performant-3d-viewer/assets/css/viewer.css' ) ) ).toBe( true );
@@ -65,7 +67,7 @@ test.describe( 'Viewer', () => {
 		test( `"View in 3D" loads ${ name } from this site only`, async ( { page, baseURL }, testInfo ) => {
 			const urls = recordRequests( page );
 			await page.goto( path( pages[ name ] ) );
-			await page.waitForLoadState( 'networkidle' );
+			await expect( page.getByRole( 'button', { name: 'View in 3D' } ) ).toBeVisible();
 			expect( urls.filter( ( url ) => url.includes( 'model-viewer.min.js' ) || /\.glb(\?|$)/.test( url ) ) ).toEqual( [] );
 			await press( page.getByRole( 'button', { name: 'View in 3D' } ), testInfo );
 			await expectModelLoaded( page );

@@ -112,8 +112,11 @@ test.describe( 'Mobile budget (SPEC §8)', () => {
 		const urls: string[] = [];
 		browserPage.on( 'request', ( request ) => urls.push( request.url() ) );
 		await browserPage.addInitScript( timeInPage );
+		const loader = browserPage.waitForResponse( ( response ) => response.url().includes( '/performant-3d-viewer/assets/js/loader.js' ) );
+		const poster = browserPage.waitForResponse( ( response ) => response.url().includes( 'perf3d-e2e-mobile-poster' ) );
 		await browserPage.goto( relative( site.url ) );
-		await browserPage.waitForLoadState( 'networkidle' );
+		await Promise.all( [ loader, poster ] );
+		await expect( browserPage.getByRole( 'button', { name: 'View in 3D' } ) ).toBeVisible();
 
 		// Before the tap: the poster and the loader, never the library or the model (SPEC §8).
 		expect( urls.some( ( url ) => url.includes( '/performant-3d-viewer/assets/js/loader.js' ) ) ).toBe( true );
