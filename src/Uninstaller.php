@@ -8,8 +8,8 @@
 namespace Performant\ThreeDViewer;
 
 /**
- * Deletes every product's model list and the GLBs made from STL files, with their metadata keys
- * (SPEC §10). The store's uploads, models, STLs and posters, stay in the media library.
+ * Deletes every product's model list and the GLBs made from STL and OBJ files, with their metadata
+ * keys (SPEC §7, §10). The store's uploads, models, STLs, OBJs, MTLs and images, stay in the media library.
  * The plugin has no options; any added later are deleted in clean_site().
  */
 final class Uninstaller {
@@ -59,7 +59,8 @@ final class Uninstaller {
 	}
 
 	/**
-	 * Delete each STL attachment's GLB and the two metadata keys; the STL and its attachment stay.
+	 * Delete each STL or OBJ attachment's GLB and our metadata keys; the file and its attachment stay.
+	 * A GLB already gone is not an error: the keys are still removed.
 	 *
 	 * @return void
 	 */
@@ -68,7 +69,7 @@ final class Uninstaller {
 			array(
 				'post_type'      => 'attachment',
 				'post_status'    => 'any',
-				'post_mime_type' => Formats::MIME_TYPES['stl'],
+				'post_mime_type' => Formats::MIME_TYPES['stl'] . ',' . Formats::MIME_TYPES['obj'],
 				'fields'         => 'ids',
 				'numberposts'    => -1,
 			)
@@ -78,10 +79,11 @@ final class Uninstaller {
 			if ( ! is_array( $metadata ) ) {
 				continue;
 			}
-			StlAttachments::delete_glb( (int) $id );
-			if ( array_key_exists( StlAttachments::META_GLB, $metadata ) || array_key_exists( StlAttachments::META_ERROR, $metadata ) ) {
-				unset( $metadata[ StlAttachments::META_GLB ], $metadata[ StlAttachments::META_ERROR ] );
-				wp_update_attachment_metadata( (int) $id, $metadata );
+			GlbFiles::delete( (int) $id );
+			$keys = array( StlAttachments::META_GLB, StlAttachments::META_ERROR, ObjAttachments::META_MISSING );
+			$kept = array_diff_key( $metadata, array_flip( $keys ) );
+			if ( count( $kept ) !== count( $metadata ) ) {
+				wp_update_attachment_metadata( (int) $id, $kept );
 			}
 		}
 	}

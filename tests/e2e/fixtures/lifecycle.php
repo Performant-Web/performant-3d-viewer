@@ -2,17 +2,17 @@
 /**
  * Test-only leftover scan for tests/e2e/org/lifecycle.spec.ts (factory QUALITY §3.1, #43, #126), run with
  * `wp eval-file … scan [attachment IDs…] [GLB paths…]` (a number is an ID, anything else a path relative
- * to the uploads folder), or `wp eval-file … glb <STL attachment ID>`. tests/ never ships (.distignore).
+ * to the uploads folder), or `wp eval-file … glb <STL or OBJ attachment ID>`. tests/ never ships (.distignore).
  * It changes nothing.
  *
  * scan prints JSON with:
  *
  * - leftovers: everything of ours still stored, as "where: name" lines: options, post and user meta,
- *   cron hooks and uploads folders on every site of a network, the perf3d_glb and perf3d_glb_error keys
- *   in each STL attachment's metadata, each GLB path given that still exists, network options, and tables;
+ *   cron hooks and uploads folders on every site of a network, the perf3d_glb, perf3d_glb_error and
+ *   perf3d_obj_missing keys in each STL or OBJ attachment's metadata, each GLB path given that still exists, network options, and tables;
  * - kept: for each attachment ID given, whether the attachment and its file still exist (SPEC §10).
  *
- * glb prints the STL's derived GLB, { "glb": path or null, "exists": bool }, so the spec can check the
+ * glb prints the STL's or OBJ's derived GLB, { "glb": path or null, "exists": bool }, so the spec can check the
  * conversion happened before uninstall and keep the path for the scan after it.
  *
  * Other specs' test markers (perf3d_e2e_…) and results folders (uploads/perf3d-e2e) are the tests',
@@ -83,18 +83,18 @@ $perf3d_scan_site = static function ( string $site ) use ( $wpdb, $perf3d_report
 		}
 	}
 	// SPEC §7 "Uninstall": the keys live inside _wp_attachment_metadata, which the meta key scan can't see.
-	$stls = get_posts(
+	$models = get_posts(
 		array(
 			'post_type'      => 'attachment',
 			'post_status'    => 'any',
-			'post_mime_type' => 'model/stl',
+			'post_mime_type' => 'model/stl,model/obj',
 			'fields'         => 'ids',
 			'numberposts'    => -1,
 		)
 	);
-	foreach ( $stls as $id ) {
+	foreach ( $models as $id ) {
 		$metadata = wp_get_attachment_metadata( (int) $id, true );
-		foreach ( array( 'perf3d_glb', 'perf3d_glb_error' ) as $key ) {
+		foreach ( array( 'perf3d_glb', 'perf3d_glb_error', 'perf3d_obj_missing' ) as $key ) {
 			if ( is_array( $metadata ) && array_key_exists( $key, $metadata ) ) {
 				$perf3d_found[] = "{$site} attachment meta: {$key} (#{$id})";
 			}
