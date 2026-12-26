@@ -26,7 +26,7 @@ async function viewInSlide( page: Page, productUrl: string ) {
 	await page.goto( urlPath( productUrl ) );
 	const slide = page.locator( '.woocommerce-product-gallery__image.perf3d-slide' );
 	// The gallery is the main image, then the model's poster slide: the model's is the second thumbnail.
-	const info = `stylesheet=${ testsCli( 'wp option get stylesheet' ).trim() } body=${ await page.locator( 'body' ).getAttribute( 'class' ) } slide=${ ( await slide.evaluate( ( el ) => el.parentElement?.outerHTML.slice( 0, 400 ) ) ) ?? '' }`;
+	const info = `stylesheet=${ testsCli( 'wp option get stylesheet' ).trim() } ` + ( await page.evaluate( () => `body=${ document.body.className } slides=${ document.querySelectorAll( '.perf3d-slide' ).length } html=${ ( document.querySelector( '.perf3d-slide' )?.parentElement?.outerHTML ?? document.querySelector( 'main' )?.innerHTML ?? '' ).slice( 0, 700 ) }` ) );
 	const thumbs = page.locator( '.woocommerce-product-gallery .flex-control-thumbs img' );
 	await expect( thumbs, info ).toHaveCount( 2 );
 	await thumbs.nth( 1 ).click();
