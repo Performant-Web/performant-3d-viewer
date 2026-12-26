@@ -132,8 +132,13 @@ test.describe( 'Front end without a model (SPEC §8)', () => {
 		const detail = results
 			.map( ( { name, on, off } ) => `${ name }: active ${ on.queries } [${ on.samples.join( ', ' ) }], inactive ${ off.queries } [${ off.samples.join( ', ' ) }]` )
 			.join( '; ' );
+		// The detail goes on the first failing page only, so a red run shows it once, not once per page.
+		let shown = false;
 		for ( const { name, on, off } of results ) {
-			expect.soft( on.queries, `SPEC §8, +0 queries on ${ urls[ name ] }: ${ on.queries } active, ${ off.queries } inactive. Query counts, median [samples]: ${ detail }` ).toBe( off.queries );
+			const failing = on.queries !== off.queries;
+			const message = `SPEC §8, +0 queries on ${ urls[ name ] }: ${ on.queries } active, ${ off.queries } inactive.` + ( failing && ! shown ? ` Query counts, median [samples]: ${ detail }` : '' );
+			shown = shown || failing;
+			expect.soft( on.queries, message ).toBe( off.queries );
 		}
 	} );
 
