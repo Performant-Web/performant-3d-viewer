@@ -1,8 +1,9 @@
 import { test, expect, type Page } from '@wordpress/e2e-test-utils-playwright';
+import { installedThemes } from './global-setup';
 import { testsCli, clearDebugLog, readDebugLog, ourLogLines } from './utils/debug-log';
 
 // OBJ models (#211, SPEC §12 F7): the viewer shows the GLB ObjAttachments made from the OBJ at upload, textured by its MTL.
-type Fixture = { textured: number; texturedUrl: string; missing: number; missingUrl: string; meta: unknown; models: unknown };
+type Fixture = { textured: number; texturedUrl: string; missing: number; missingUrl: string };
 let ids: Fixture;
 
 const fixture = ( action: 'setup' | 'teardown' ) =>
@@ -24,10 +25,6 @@ async function expectLoaded( page: Page, scope = page.locator( 'body' ) ) {
 async function viewInSlide( page: Page, productUrl: string ) {
 	await page.goto( urlPath( productUrl ) );
 	const slide = page.locator( '.woocommerce-product-gallery__image.perf3d-slide' );
-	if ( 0 === ( await slide.count() ) ) {
-		const html = await page.locator( 'body' ).evaluate( ( el ) => ( el.querySelector( '.woocommerce-product-gallery' )?.outerHTML ?? el.outerHTML ).slice( 0, 1800 ) );
-		throw new Error( `No model slide. Fixture: ${ JSON.stringify( ids ) } Page: ${ html }` );
-	}
 	// The gallery is the main image, then the model's poster slide: the model's is the second thumbnail.
 	await page.locator( '.woocommerce-product-gallery .flex-control-thumbs img' ).nth( 1 ).click();
 	await expect( slide ).toHaveClass( /flex-active-slide/ );
@@ -38,16 +35,23 @@ async function viewInSlide( page: Page, productUrl: string ) {
 test.describe( 'OBJ', () => {
 	test.describe.configure( { mode: 'serial' } );
 
+	let previousTheme = '';
+
 	test.beforeAll( () => {
+		// The gallery slides are WooCommerce's classic gallery markup: Storefront shows it (the default block theme does not).
+		previousTheme = testsCli( 'wp option get stylesheet' ).trim();
+		expect( installedThemes() ).toContain( 'storefront' );
+		testsCli( 'wp theme activate storefront' );
 		clearDebugLog();
 		const out = fixture( 'setup' );
 		ids = JSON.parse( out.slice( out.indexOf( '{' ) ) );
-		// A GLB must exist before the page is asked to show it: say what the conversion made if it did not.
-		expect( JSON.stringify( { meta: ids.meta, models: ids.models } ) ).toContain( '.obj.glb' );
 	} );
 
 	test.afterAll( () => {
 		fixture( 'teardown' );
+		if ( previousTheme && installedThemes().includes( previousTheme ) ) {
+			testsCli( `wp theme activate ${ previousTheme }` );
+		}
 		// Our files and fatal errors only: core and other plugins may log their own notices.
 		expect( ourLogLines( readDebugLog() ) ).toEqual( [] );
 	} );

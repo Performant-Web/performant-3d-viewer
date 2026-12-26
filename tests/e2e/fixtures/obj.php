@@ -78,7 +78,5 @@ echo wp_json_encode(
 		'texturedUrl' => get_permalink( $perf3d_textured_id ),
 		'missing'     => $perf3d_missing_id,
 		'missingUrl'  => get_permalink( $perf3d_missing_id ),
-		'meta'        => wp_get_attachment_metadata( $perf3d_textured ),
-		'models'      => get_post_meta( $perf3d_textured_id, '_perf3d_models', true ),
 	)
 );
