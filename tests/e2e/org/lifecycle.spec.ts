@@ -19,6 +19,9 @@ const MODEL = 'perf3d-lifecycle-box';
 const POSTER = 'perf3d-lifecycle-poster';
 const IMAGE = 'perf3d-lifecycle-main';
 const STL = 'perf3d-e2e-lifecycle-cube';
+const OBJ = 'perf3d-e2e-lifecycle-obj';
+// A unit cube as six quads; with no mtllib it is converted with the default material.
+const CUBE_OBJ = [ 'v 0 0 0', 'v 1 0 0', 'v 1 1 0', 'v 0 1 0', 'v 0 0 1', 'v 1 0 1', 'v 1 1 1', 'v 0 1 1', 'f 1 4 3 2', 'f 5 6 7 8', 'f 1 2 6 5', 'f 2 3 7 6', 'f 3 4 8 7', 'f 4 1 5 8' ].join( '\n' ) + '\n';
 
 const wp = ( args: string ) => testsCli( `wp ${ args }` ).trim();
 const fixture = ( args: Array< number | string > ) => {
@@ -50,7 +53,7 @@ test.describe( 'Lifecycle: activate to uninstall (QUALITY §3.1)', () => {
 			wp( `post delete ${ product } --force` );
 			product = 0;
 		}
-		for ( const search of [ MODEL, POSTER, IMAGE, STL ] ) {
+		for ( const search of [ MODEL, POSTER, IMAGE, STL, OBJ ] ) {
 			const media = ( await requestUtils.rest( { path: '/wp/v2/media', params: { search } } ) ) as Array< { id: number } >;
 			for ( const { id } of media ) {
 				await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/media/${ id }`, params: { force: true } } );
@@ -103,6 +106,16 @@ test.describe( 'Lifecycle: activate to uninstall (QUALITY §3.1)', () => {
 			// The check after uninstall is only worth something if there was a GLB to remove (SPEC §7, STL).
 			const derived = fixture( [ 'glb', stl ] ) as { glb: string | null; exists: boolean };
 			expect( derived.glb, 'the STL\'s perf3d_glb metadata' ).toMatch( /\.glb$/ );
+			expect( derived.exists, `the derived GLB ${ derived.glb } exists` ).toBe( true );
+			glbs.push( derived.glb! );
+		} );
+
+		await test.step( 'upload an OBJ over REST; it is converted to a GLB beside it', async () => {
+			const obj = await upload( `${ OBJ }.obj`, 'model/obj', Buffer.from( CUBE_OBJ ) );
+			kept.push( obj );
+			// The same rule as STL's (SPEC §7 Uninstall, #214): the GLB goes, the OBJ stays.
+			const derived = fixture( [ 'glb', obj ] ) as { glb: string | null; exists: boolean };
+			expect( derived.glb, 'the OBJ\'s perf3d_glb metadata' ).toMatch( /\.glb$/ );
 			expect( derived.exists, `the derived GLB ${ derived.glb } exists` ).toBe( true );
 			glbs.push( derived.glb! );
 		} );
