@@ -100,6 +100,14 @@
 	width: 5em;
 }
 
+.perf3d-model__size-row .description {
+	display: block;
+}
+
+.perf3d-model__height-label[hidden] {
+	display: none;
+}
+
 .perf3d-model__look .wp-picker-container {
 	display: block;
 }

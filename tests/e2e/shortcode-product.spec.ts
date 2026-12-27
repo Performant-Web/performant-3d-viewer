@@ -93,3 +93,53 @@ test.describe( 'Shortcode without an id on a product page', () => {
 		expect( urls.filter( ( url ) => url.includes( '/performant-3d-viewer/' ) ) ).toEqual( [] );
 	} );
 } );
+
+// F10: the size set in the "3D models" box is the viewer box's size before the viewer starts, and it stays.
+test.describe( 'Size set in the "3D models" box', () => {
+	test.beforeAll( () => {
+		comingSoon = wp( 'eval "echo get_option( \'woocommerce_coming_soon\', \'no\' );"' );
+		wp( 'option update woocommerce_coming_soon no' );
+		const out = fixture( 'setup' );
+		pages = JSON.parse( out.slice( out.indexOf( '{' ) ) );
+	} );
+
+	test.afterAll( () => {
+		fixture( 'teardown' );
+		wp( `option update woocommerce_coming_soon ${ comingSoon || 'no' }` );
+	} );
+
+	test( 'a height of 500 holds the box at 500 px, and "View in 3D" does not move it', async ( { page, admin }, testInfo ) => {
+		expect( pages.product, 'the fixture needs WooCommerce' ).toBeTruthy();
+		const id = wp( `eval "echo url_to_postid( '${ pages.product }' );"` );
+		await admin.visitAdminPage( 'post.php', `post=${ id }&action=edit` );
+		const row = page.locator( '#perf3d_models .perf3d-model' ).first();
+		await row.locator( 'summary', { hasText: 'Look' } ).click();
+		await row.getByRole( 'combobox', { name: 'Size' } ).selectOption( 'height' );
+		await row.getByLabel( 'Height (px)' ).fill( '500' );
+		await page.getByRole( 'button', { name: 'Update' } ).click();
+		await expect( page.locator( '#message.updated' ).filter( { hasText: 'Product updated.' } ) ).toBeVisible();
+
+		await page.addInitScript( () => {
+			const w = window as unknown as { perf3dShift: number };
+			w.perf3dShift = 0;
+			new PerformanceObserver( ( list ) => {
+				for ( const entry of list.getEntries() ) {
+					w.perf3dShift += ( entry as unknown as { value: number } ).value;
+				}
+			} ).observe( { type: 'layout-shift', buffered: true } );
+		} );
+		await page.goto( path( pages.product ) );
+		const viewer = page.locator( '.perf3d-e2e-shortcode' ).first();
+		await viewer.scrollIntoViewIfNeeded();
+		const before = await viewer.boundingBox();
+		expect( before!.height ).toBe( 500 );
+
+		const shifts = () => page.evaluate( () => ( window as unknown as { perf3dShift: number } ).perf3dShift );
+		const shiftBefore = await shifts();
+		await press( viewer.getByRole( 'button', { name: 'View in 3D' } ), testInfo );
+		await expect.poll( () => viewer.locator( 'model-viewer' ).evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
+
+		expect( await viewer.boundingBox() ).toEqual( before );
+		expect( await shifts() ).toBe( shiftBefore );
+	} );
+} );
