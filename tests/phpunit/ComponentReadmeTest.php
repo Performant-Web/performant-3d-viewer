@@ -32,7 +32,8 @@ class ComponentReadmeTest extends WP_UnitTestCase {
 			// src/Admin/ProductPanel.php is `Admin\ProductPanel`.
 			$relative = substr( $file->getPathname(), strlen( $src ) );
 			$name     = str_replace( '/', '\\', substr( $relative, 0, -4 ) );
-			$this->assertStringContainsString( '`' . $name . '`', $readme, "src/{$relative} has no row in src/README.md: add `{$name}` with its job, hooks, inputs and outputs, and tests." );
+			// The row's first cell is the name: a mention inside another row (ProductPanel's text) is not a row.
+			$this->assertStringContainsString( '| `' . $name . '` |', $readme, "src/{$relative} has no row in src/README.md: add `{$name}` as the first cell of its own row, with its job, hooks, inputs and outputs, and tests." );
 			++$count;
 		}
 		$this->assertGreaterThan( 0, $count );

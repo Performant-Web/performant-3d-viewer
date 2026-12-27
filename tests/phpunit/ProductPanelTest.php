@@ -402,6 +402,60 @@ class ProductPanelTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<details class="perf3d-model__look" open>', $html );
 	}
 
+	public function test_every_aria_describedby_in_the_box_names_an_id_in_the_output() {
+		$png = $this->attachment( 'png', 'image/png' );
+		$this->post(
+			array(
+				array(
+					'id'     => (string) $this->model(),
+					'after'  => '0',
+					'height' => '500',
+					'env'    => (string) $png,
+				),
+			)
+		);
+		ProductPanel::save( $this->product );
+
+		// A row with an image, the Size select and Height input.
+		$html = $this->render_box();
+		$this->assert_describedby_resolves( $html );
+		$this->assertMatchesRegularExpression( '/<select class="perf3d-model__size"[^>]*aria-describedby="perf3d-size-[a-f0-9]+"/', $html );
+		$this->assertMatchesRegularExpression( '/class="perf3d-model__field perf3d-model__height"[^>]*aria-describedby="perf3d-size-[a-f0-9]+"/', $html );
+
+		// The same row with its image deleted: the missing line has no describedby, and the rest still resolve.
+		wp_delete_attachment( $png, true );
+		$html = $this->render_box();
+		$this->assert_describedby_resolves( $html );
+		$this->assertStringContainsString( 'The environment image is missing.', $html );
+
+		// A row without an image.
+		$this->post(
+			array(
+				array(
+					'id'    => (string) $this->model(),
+					'after' => '0',
+				),
+			)
+		);
+		ProductPanel::save( $this->product );
+		$this->assert_describedby_resolves( $this->render_box() );
+	}
+
+	/**
+	 * Every aria-describedby in the markup names ids that exist in the same markup.
+	 *
+	 * @param string $html The box's markup.
+	 */
+	private function assert_describedby_resolves( string $html ): void {
+		preg_match_all( '/aria-describedby="([^"]+)"/', $html, $matches );
+		$this->assertNotEmpty( $matches[1], 'The box has no aria-describedby to check.' );
+		foreach ( $matches[1] as $ids ) {
+			foreach ( explode( ' ', $ids ) as $id ) {
+				$this->assertStringContainsString( 'id="' . $id . '"', $html, "aria-describedby names \"{$id}\", which no element in the box has." );
+			}
+		}
+	}
+
 	public function test_an_invalid_field_is_left_out_and_named_on_the_redirect() {
 		$this->post(
 			array(
