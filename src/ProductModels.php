@@ -13,8 +13,8 @@ namespace Performant\ThreeDViewer;
  *
  * Works on any post ID, so it needs no WooCommerce.
  *
- * @phpstan-type Model array{id: int, poster: int, after: int, bg?: string, exposure?: float, shadow?: float, env?: int}
- * @phpstan-type Slide array{type: string, id: int, poster?: int, appearance?: array<string, string|float>}
+ * @phpstan-type Model array{id: int, poster: int, after: int, bg?: string, exposure?: float, shadow?: float, env?: int, height?: int, ratio?: string}
+ * @phpstan-type Slide array{type: string, id: int, poster?: int, appearance?: array<string, string|float|int>}
  */
 final class ProductModels {
 
@@ -186,6 +186,11 @@ final class ProductModels {
 			}
 			if ( isset( $look['shadow'] ) ) {
 				$model['shadow'] = (float) $look['shadow'];
+			}
+			if ( isset( $look['height'] ) ) {
+				$model['height'] = (int) $look['height'];
+			} elseif ( isset( $look['ratio'] ) ) {
+				$model['ratio'] = (string) $look['ratio'];
 			}
 			if ( isset( $look['env'] ) ) {
 				$model['env'] = (int) $look['env'];

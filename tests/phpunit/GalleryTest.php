@@ -257,4 +257,16 @@ class GalleryTest extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'style="background-color:#ffffff"', $this->gallery( $images ) );
 	}
+
+	public function test_a_models_size_leaves_its_slide_unchanged() {
+		$images = array( $this->image( 'a' ) );
+		Gallery::for_product( $this->product( $images, $this->one( $this->model( 'model-1' ), 0, 1 ) ) );
+		$plain = $this->gallery( $images );
+
+		$list              = $this->one( $this->model( 'model-1' ), 0, 1 );
+		$list[0]['height'] = 500;
+		Gallery::for_product( $this->product( $images, $list ) );
+
+		$this->assertSame( $plain, $this->gallery( $images ) );
+	}
 }

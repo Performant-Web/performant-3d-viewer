@@ -8,6 +8,12 @@
 	background: #f2f2f2;
 }
 
+/* A model's own height (F10): an inline custom property, so the square gives way to it. */
+.perf3d-viewer[style*="--perf3d-height"] {
+	aspect-ratio: auto;
+	height: var(--perf3d-height);
+}
+
 .perf3d-viewer__poster,
 .perf3d-viewer__placeholder,
 .perf3d-viewer__model {
@@ -117,14 +123,15 @@
 
 /* Full screen through the Fullscreen API: the browser sizes the box; drop the square shape. */
 .perf3d-viewer:fullscreen {
-	aspect-ratio: auto;
+	aspect-ratio: auto !important;
+	height: 100% !important;
 	background: #f2f2f2;
 }
 
 .perf3d-viewer:-webkit-full-screen {
-	aspect-ratio: auto;
+	aspect-ratio: auto !important;
 	width: 100%;
-	height: 100%;
+	height: 100% !important;
 	background: #f2f2f2;
 }
 
@@ -142,7 +149,7 @@
 	height: 100dvh !important;
 	margin: 0 !important;
 	transform: none !important;
-	aspect-ratio: auto;
+	aspect-ratio: auto !important;
 }
 
 html.perf3d-overlay-open {
@@ -182,8 +189,8 @@ html.perf3d-overlay-open {
 
 .perf3d-viewer__stage > .perf3d-viewer {
 	width: 100%;
-	height: 100%;
-	aspect-ratio: auto;
+	height: 100% !important;
+	aspect-ratio: auto !important;
 }
 
 .perf3d-viewer__image {

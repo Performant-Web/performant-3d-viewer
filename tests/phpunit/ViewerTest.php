@@ -216,4 +216,23 @@ class ViewerTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'style="background-color:#ffffff"', $html );
 		$this->assertSame( '1.5', $seen['exposure'] );
 	}
+
+	public function test_a_models_height_or_ratio_is_the_box_style_after_the_background() {
+		$model = $this->model();
+
+		$this->assertStringContainsString( 'style="--perf3d-height:500px"', Viewer::render( $model, array( 'appearance' => array( 'height' => 500 ) ) ) );
+		$this->assertStringContainsString( 'style="aspect-ratio:16/9"', Viewer::render( $model, array( 'appearance' => array( 'ratio' => '16:9' ) ) ) );
+		$this->assertStringContainsString(
+			'style="background-color:#ffffff;aspect-ratio:16/9"',
+			Viewer::render(
+				$model,
+				array(
+					'appearance' => array(
+						'bg'    => '#fff',
+						'ratio' => '16:9',
+					),
+				)
+			)
+		);
+	}
 }
