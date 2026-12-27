@@ -59,10 +59,14 @@ test.describe( 'Screenshot button', () => {
 		}
 	} );
 
-	test( 'a shortcode viewer saves a PNG named after the model\'s title', async ( { page } ) => {
+	test( 'a shortcode viewer saves a PNG named after the model\'s title', async ( { page }, testInfo ) => {
 		await page.goto( path( pages.box ) );
 		await expect( shot( page ) ).toHaveCount( 0 );
 		await started( page );
+		// One picture of the control bar with the button, so each CI run carries it (desktop Chrome only).
+		if ( testInfo.project.name === 'chrome' ) {
+			await testInfo.attach( 'control-bar', { body: await page.locator( '.perf3d-viewer' ).screenshot(), contentType: 'image/png' } );
+		}
 		await expectPng( page, 'perf3d-e2e-box.png' );
 	} );
 
