@@ -68,7 +68,7 @@ final class Shortcode {
 	 *
 	 * @param int                  $model_id The model's attachment ID.
 	 * @param array<string, mixed> $raw      Raw attributes holding bg, exposure, shadow.
-	 * @return array<string, string|float>
+	 * @return array<string, string|float|int>
 	 */
 	public static function look( int $model_id, array $raw ): array {
 		$stored     = array();

@@ -186,14 +186,16 @@ final class Gallery {
 	 * One model slide: the attributes FlexSlider reads for the thumbnail, around the viewer, and the words
 	 * of full screen's "Previous" and "Next" (fullscreen.js walks the gallery's slides with them, #16).
 	 *
-	 * @param int                         $model_id  Model attachment ID.
-	 * @param int                         $poster_id Poster attachment ID, or 0.
-	 * @param bool                        $first     Whether the slide may be the first one shown (its poster then loads eagerly).
-	 * @param array<string, string|float> $look      Cleaned appearance values.
+	 * @param int                             $model_id  Model attachment ID.
+	 * @param int                             $poster_id Poster attachment ID, or 0.
+	 * @param bool                            $first     Whether the slide may be the first one shown (its poster then loads eagerly).
+	 * @param array<string, string|float|int> $look      Cleaned appearance values.
 	 * @return string The slide, or '' when the viewer can't show the model.
 	 */
 	private function slide( int $model_id, int $poster_id, bool $first, array $look = array() ): string {
-		$alt    = get_the_title( $model_id );
+		$alt = get_the_title( $model_id );
+		// The slide keeps the gallery's own box (F10); the gallery's images are never resized.
+		unset( $look['height'], $look['ratio'] );
 		$viewer = Viewer::render(
 			$model_id,
 			array(

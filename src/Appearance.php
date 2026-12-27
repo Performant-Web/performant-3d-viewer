@@ -13,6 +13,8 @@ namespace Performant\ThreeDViewer;
  */
 final class Appearance {
 
+	private const RATIOS = array( '1:1', '4:3', '16:9', '3:4' );
+
 	/**
 	 * Cleans the settings; a value that is not valid is dropped (the default is used), never clamped.
 	 *
@@ -56,6 +58,42 @@ final class Appearance {
 			}
 		}
 
+		$size    = self::clean_size( $raw );
+		$values  = array_merge( $values, $size['values'] );
+		$invalid = array_merge( $invalid, $size['invalid'] );
+
+		return array(
+			'values'  => $values,
+			'invalid' => $invalid,
+		);
+	}
+
+	/**
+	 * The box size (F10): a height in px or a ratio, one of the two; a height wins when both are given.
+	 *
+	 * @param array<mixed, mixed> $raw Raw settings.
+	 * @return array{values: array<string, string|int>, invalid: list<string>}
+	 */
+	private static function clean_size( array $raw ): array {
+		$values  = array();
+		$invalid = array();
+
+		if ( isset( $raw['height'] ) && '' !== $raw['height'] ) {
+			$height = $raw['height'];
+			$ok     = is_int( $height ) || ( is_string( $height ) && 1 === preg_match( '/^\d{1,4}$/', $height ) );
+			if ( $ok && (int) $height >= 100 && (int) $height <= 2000 ) {
+				$values['height'] = (int) $height;
+			} else {
+				$invalid[] = 'height';
+			}
+		} elseif ( isset( $raw['ratio'] ) && '' !== $raw['ratio'] ) {
+			if ( is_string( $raw['ratio'] ) && in_array( $raw['ratio'], self::RATIOS, true ) ) {
+				$values['ratio'] = $raw['ratio'];
+			} else {
+				$invalid[] = 'ratio';
+			}
+		}
+
 		return array(
 			'values'  => $values,
 			'invalid' => $invalid,
@@ -69,7 +107,7 @@ final class Appearance {
 	 *
 	 * @param array<mixed, mixed> $stored       Cleaned stored values.
 	 * @param array<mixed, mixed> $raw_override Raw bg, exposure, shadow.
-	 * @return array<string, string|float>
+	 * @return array<string, string|float|int>
 	 */
 	public static function merge( array $stored, array $raw_override ): array {
 		$cleaned = self::clean( $raw_override );
@@ -117,8 +155,17 @@ final class Appearance {
 	 * @param array<mixed, mixed> $values As returned by clean().
 	 */
 	public static function style( array $values ): string {
-		$bg = isset( $values['bg'] ) ? self::colour( $values['bg'] ) : null;
-		return null === $bg || 'transparent' === $bg ? '' : 'background-color:' . self::long( $bg );
+		$bg  = isset( $values['bg'] ) ? self::colour( $values['bg'] ) : null;
+		$css = array();
+		if ( null !== $bg && 'transparent' !== $bg ) {
+			$css[] = 'background-color:' . self::long( $bg );
+		}
+		if ( isset( $values['height'] ) && is_int( $values['height'] ) && $values['height'] >= 100 && $values['height'] <= 2000 ) {
+			$css[] = '--perf3d-height:' . $values['height'] . 'px';
+		} elseif ( isset( $values['ratio'] ) && in_array( $values['ratio'], self::RATIOS, true ) ) {
+			$css[] = 'aspect-ratio:' . str_replace( ':', '/', (string) $values['ratio'] );
+		}
+		return implode( ';', $css );
 	}
 
 	/**

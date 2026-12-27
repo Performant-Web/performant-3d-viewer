@@ -209,4 +209,16 @@ class ShortcodeTest extends WP_UnitTestCase {
 
 		$this->assertSame( do_shortcode( '[performant_3d_viewer]' ), do_shortcode( '[performant_3d_viewer bg="#ffffff" exposure="2"]' ) );
 	}
+
+	public function test_a_product_models_size_sizes_its_box_with_and_without_an_id() {
+		$product           = self::factory()->post->create( array( 'post_type' => 'product' ) );
+		$list              = $this->only( 'Sized' );
+		$list[0]['height'] = 500;
+		$list[0]['bg']     = '#000000';
+		ProductModels::set( $product, $list );
+		$this->visit( $product );
+
+		$this->assertStringContainsString( 'style="background-color:#000000;--perf3d-height:500px"', do_shortcode( '[performant_3d_viewer]' ) );
+		$this->assertStringContainsString( '--perf3d-height:500px', do_shortcode( sprintf( '[performant_3d_viewer id="%d"]', $list[0]['id'] ) ) );
+	}
 }

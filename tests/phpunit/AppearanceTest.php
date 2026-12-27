@@ -175,4 +175,29 @@ class AppearanceTest extends WP_UnitTestCase {
 		$this->assertSame( $stored, Appearance::merge( $stored, array() ) );
 		$this->assertSame( $stored, Appearance::merge( $stored, array( 'bg' => '' ) ) );
 	}
+
+	public function test_size_keeps_a_height_in_range_or_a_listed_ratio() {
+		$this->assertSame( array( 'height' => 100 ), Appearance::clean( array( 'height' => 100 ) )['values'] );
+		$this->assertSame( array( 'height' => 2000 ), Appearance::clean( array( 'height' => '2000' ) )['values'] );
+		$this->assertSame( array( 'ratio' => '16:9' ), Appearance::clean( array( 'ratio' => '16:9' ) )['values'] );
+		foreach ( array( 5, 2001, 'abc' ) as $bad ) {
+			$result = Appearance::clean( array( 'height' => $bad ) );
+			$this->assertSame( array(), $result['values'] );
+			$this->assertSame( array( 'height' ), $result['invalid'] );
+		}
+		$result = Appearance::clean( array( 'ratio' => '2:1' ) );
+		$this->assertSame( array(), $result['values'] );
+		$this->assertSame( array( 'ratio' ), $result['invalid'] );
+	}
+
+	public function test_a_height_wins_over_a_ratio() {
+		$result = Appearance::clean(
+			array(
+				'height' => 500,
+				'ratio'  => '16:9',
+			)
+		);
+		$this->assertSame( array( 'height' => 500 ), $result['values'] );
+		$this->assertSame( array(), $result['invalid'] );
+	}
 }
