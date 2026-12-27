@@ -324,13 +324,14 @@ check_budget() {
 		# the next load then schedules the migration (about 8 queries) on whichever
 		# side is measured. Mark it complete and run due events before each side.
 		settle() { w option update action_scheduler_migration_status complete --quiet; w cron event run --due-now --quiet || true; }
-		hooks() { echo "hooks $1:"; w profile hook --all --spotlight --skip-plugins=query-monitor || echo "profile hook exited non-zero"; }
-		# Put the option back as it was, then re-activate the dev copy, however the step ends.
-		had=0; orig=""
-		if orig=$(w option get action_scheduler_migration_status 2>/dev/null); then had=1; fi
+		hooks() { echo "hooks $1:"; runuser -u www-data -- php -d memory_limit='"$mem"' "$(command -v wp)" profile hook --all --spotlight --skip-plugins=query-monitor || echo "profile hook exited non-zero"; }
+		# Read the starting value before anything changes. The sentinel means the option is unset.
+		orig=$(w eval "echo get_option( \"action_scheduler_migration_status\", \"__perf3d_unset__\" );") || nothing "could not read action_scheduler_migration_status"
+		# Re-activate first, then put the option back as it was, however the step ends. Each part
+		# has || true so one failure cannot skip the other.
 		restore() {
-			if [ "$had" = 1 ]; then w option update action_scheduler_migration_status "$orig" --quiet; else w option delete action_scheduler_migration_status --quiet; fi
-			w plugin activate performant-3d-viewer $net --quiet
+			w plugin activate performant-3d-viewer $net --quiet || true
+			if [ "$orig" = "__perf3d_unset__" ]; then w option delete action_scheduler_migration_status --quiet || true; else w option update action_scheduler_migration_status "$orig" --quiet || true; fi
 		}
 		trap restore EXIT
 		w plugin deactivate performant-3d-viewer $net --quiet
