@@ -67,6 +67,11 @@ Run steps 1 to 9 on each phone. Record each step as pass, fail (with what you sa
 - **Do:** Load the product page on the phone, then turn on airplane mode. Tap "View in 3D".
 - **Expect:** The poster stays, and "3D view unavailable" shows. The rest of the page still works. Turn airplane mode off afterwards.
 
+### 10. Screenshot (SPEC §12 F11)
+
+- **Do:** Press "Screenshot" on a started viewer.
+- **Expect:** The PNG saves or opens, or the error line shows; the page keeps working. (Answers the SPEC's iPhone Safari open question.)
+
 ## When you're done
 
 - Add your row to the results table in a PR, or paste it into the release PR's checklist comment, with the time from step 2.

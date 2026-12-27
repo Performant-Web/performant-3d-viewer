@@ -26,7 +26,8 @@ final class Viewer {
 	 * @param int                  $model_id Attachment ID of a GLB, glTF or converted STL or OBJ file.
 	 * @param array<string, mixed> $args     poster (image attachment ID), alt (default: the model's title), class,
 	 *                                       poster_html (markup that replaces the poster; the caller escapes it),
-	 *                                       appearance (cleaned bg, exposure and shadow, see Appearance).
+	 *                                       appearance (cleaned bg, exposure and shadow, see Appearance),
+	 *                                       screenshot (false leaves the "Screenshot" button out, F11).
 	 * @return string The markup, or '' when the attachment isn't a model the viewer shows.
 	 */
 	public static function render( int $model_id, array $args = array() ): string {
@@ -43,6 +44,7 @@ final class Viewer {
 				'class'       => '',
 				'poster_html' => '',
 				'appearance'  => array(),
+				'screenshot'  => true,
 			)
 		);
 		$alt  = (string) $args['alt'];
@@ -64,22 +66,33 @@ final class Viewer {
 			'' !== $args['poster_html'] ? (string) $args['poster_html'] : self::poster( (int) $args['poster'], $alt ),
 			esc_html__( 'View in 3D', 'performant-3d-viewer' ),
 			esc_html__( '3D view unavailable', 'performant-3d-viewer' ),
-			self::control_labels(),
+			self::control_labels( false !== $args['screenshot'] ),
 			'' === $style ? '' : ' style="' . esc_attr( $style ) . '"'
 		);
 	}
 
 	/**
-	 * The "Full screen", "Exit full screen" and "Reset view" labels, as data- attributes: the loader and
+	 * The "Full screen", "Exit full screen", "Reset view" and "Screenshot" labels, as data- attributes: the loader and
 	 * fullscreen.js make those buttons once the viewer starts, and the words are translated here (SPEC F3).
+	 * The screenshot ones are left out when the model's box turned the button off (F11).
+	 *
+	 * @param bool $screenshot Whether to print the "Screenshot" labels.
 	 */
-	private static function control_labels(): string {
-		return sprintf(
+	private static function control_labels( bool $screenshot ): string {
+		$labels = sprintf(
 			'data-perf3d-fullscreen="%1$s" data-perf3d-exit="%2$s" data-perf3d-reset="%3$s"',
 			esc_attr__( 'Full screen', 'performant-3d-viewer' ),
 			esc_attr__( 'Exit full screen', 'performant-3d-viewer' ),
 			esc_attr__( 'Reset view', 'performant-3d-viewer' )
 		);
+		if ( $screenshot ) {
+			$labels .= sprintf(
+				' data-perf3d-screenshot="%1$s" data-perf3d-screenshot-error="%2$s"',
+				esc_attr__( 'Screenshot', 'performant-3d-viewer' ),
+				esc_attr__( 'Could not save the screenshot.', 'performant-3d-viewer' )
+			);
+		}
+		return $labels;
 	}
 
 	/**

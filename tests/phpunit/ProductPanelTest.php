@@ -242,6 +242,28 @@ class ProductPanelTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'Not saved:', $html );
 	}
 
+	public function test_the_screenshot_checkbox_is_ticked_by_default_and_unticked_when_stored_false() {
+		$id = $this->model();
+		$this->post( array( array( 'id' => (string) $id ) ) );
+		ProductPanel::save( $this->product );
+		// The saved rows only: the row template is always ticked.
+		$rows = explode( '<template', $this->render_box() )[0];
+		$this->assertStringContainsString( 'name="perf3d_models[0][screenshot]" value="0"', $rows );
+		$this->assertStringContainsString( "value=\"1\" checked='checked'> Show the screenshot button", $rows );
+
+		$this->post(
+			array(
+				array(
+					'id'         => (string) $id,
+					'screenshot' => '0',
+				),
+			)
+		);
+		ProductPanel::save( $this->product );
+		$this->assertFalse( ProductModels::get( $this->product )[0]['screenshot'] );
+		$this->assertStringNotContainsString( 'checked', explode( '<template', $this->render_box() )[0] );
+	}
+
 	public function test_a_height_is_saved_and_shown_again() {
 		$this->post(
 			array(

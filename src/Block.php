@@ -77,6 +77,7 @@ final class Block {
 		$args = array(
 			'poster'     => absint( $attributes['posterId'] ?? 0 ),
 			'appearance' => Shortcode::look( $model_id, $attributes ),
+			'screenshot' => Shortcode::screenshot( $model_id ),
 		);
 		$alt  = trim( (string) ( $attributes['alt'] ?? '' ) );
 		// Like the shortcode: no alt text means the model's title.

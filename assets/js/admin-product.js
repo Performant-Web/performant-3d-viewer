@@ -59,7 +59,7 @@
 		}
 	}
 
-	// Field names follow the row order: perf3d_models[<i>][id|poster|after|bg|exposure|shadow|env|height|ratio].
+	// Field names follow the row order: perf3d_models[<i>][id|poster|after|bg|exposure|shadow|env|height|ratio|screenshot].
 	function renumber() {
 		rows().forEach( ( row, index ) => {
 			row.querySelector( '.perf3d-model__id' ).name = `perf3d_models[${ index }][id]`;

@@ -358,6 +358,30 @@ class ProductModelsTest extends WP_UnitTestCase {
 		$this->assertSame( $saved, ProductModels::get( $this->product ) );
 	}
 
+	public function test_an_unticked_screenshot_is_stored_as_false_and_a_ticked_one_stores_nothing() {
+		$off = $this->model();
+		$on  = $this->model();
+		ProductModels::set(
+			$this->product,
+			array(
+				array(
+					'id'         => $off,
+					'screenshot' => '0',
+				),
+				array(
+					'id'         => $on,
+					'screenshot' => '1',
+				),
+			)
+		);
+
+		$saved = ProductModels::get( $this->product );
+		$this->assertFalse( $saved[0]['screenshot'] );
+		$this->assertArrayNotHasKey( 'screenshot', $saved[1] );
+		$this->assertFalse( ProductModels::shows_screenshot( $saved[0] ) );
+		$this->assertTrue( ProductModels::shows_screenshot( $saved[1] ) );
+	}
+
 	public function test_an_entry_without_appearance_keys_keeps_exactly_the_v0_1_shape() {
 		$id = $this->model();
 		ProductModels::set(

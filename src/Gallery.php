@@ -177,7 +177,7 @@ final class Gallery {
 
 		$out = '';
 		foreach ( $slides as $slide ) {
-			$out .= $this->slide( $slide['id'], $slide['poster'] ?? 0, 0 === $index, $slide['appearance'] ?? array() );
+			$out .= $this->slide( $slide['id'], $slide['poster'] ?? 0, 0 === $index, $slide['appearance'] ?? array(), false !== ( $slide['screenshot'] ?? true ) );
 		}
 		return $out;
 	}
@@ -190,9 +190,10 @@ final class Gallery {
 	 * @param int                             $poster_id Poster attachment ID, or 0.
 	 * @param bool                            $first     Whether the slide may be the first one shown (its poster then loads eagerly).
 	 * @param array<string, string|float|int> $look      Cleaned appearance values.
+	 * @param bool                            $screenshot Whether the slide's viewer has the "Screenshot" button.
 	 * @return string The slide, or '' when the viewer can't show the model.
 	 */
-	private function slide( int $model_id, int $poster_id, bool $first, array $look = array() ): string {
+	private function slide( int $model_id, int $poster_id, bool $first, array $look = array(), bool $screenshot = true ): string {
 		$alt = get_the_title( $model_id );
 		// The slide keeps the gallery's own box (F10); the gallery's images are never resized.
 		unset( $look['height'], $look['ratio'] );
@@ -202,6 +203,7 @@ final class Gallery {
 				'alt'         => $alt,
 				'poster_html' => $this->poster( $poster_id, $alt, $first ),
 				'appearance'  => $look,
+				'screenshot'  => $screenshot,
 			)
 		);
 		if ( '' === $viewer ) {

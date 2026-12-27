@@ -137,6 +137,18 @@ $perf3d_own = $perf3d_attach( $perf3d_square( 96, 180, 72 ), 'perf3d-gallery-var
 
 $perf3d_ids = array(
 	'model'    => $perf3d_product( 'perf3d e2e gallery model', $perf3d_images, $perf3d_slides( $perf3d_model ) ),
+	'noshot'   => $perf3d_product(
+		'perf3d e2e gallery no screenshot',
+		$perf3d_images,
+		array(
+			array(
+				'id'         => $perf3d_model,
+				'poster'     => $perf3d_poster,
+				'after'      => 1,
+				'screenshot' => false,
+			),
+		)
+	),
 	'plain'    => $perf3d_product( 'perf3d e2e gallery plain', $perf3d_images, array() ),
 	'noimages' => $perf3d_product( 'perf3d e2e gallery no images', array(), $perf3d_slides( $perf3d_model ) ),
 	'corrupt'  => $perf3d_product( 'perf3d e2e gallery corrupt', $perf3d_images, $perf3d_slides( $perf3d_corrupt ) ),

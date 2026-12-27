@@ -9,7 +9,7 @@
 	'use strict';
 
 	var library = null;
-	var fullscreenAdded = false;
+	var added = {};
 
 	// The library and its decoders sit next to this file, so their URLs come from this script's own src, never
 	// from the page: post content can carry data- attributes, and these URLs run as code.
@@ -27,7 +27,10 @@
 	}
 
 	// Resolves once <model-viewer> is defined. The decoder locations are read when the library starts.
-	function loadLibrary() {
+	function loadLibrary( screenshot ) {
+		if ( screenshot ) {
+			addScript( 'screenshot' );
+		}
 		if ( library ) {
 			return library;
 		}
@@ -35,7 +38,7 @@
 		window.ModelViewerElement.dracoDecoderLocation = vendor + 'decoders/draco/';
 		window.ModelViewerElement.ktx2TranscoderLocation = vendor + 'decoders/basis/';
 
-		addFullscreen();
+		addScript( 'fullscreen' );
 		library = new Promise( function ( resolve, reject ) {
 			var script = document.createElement( 'script' );
 			script.type = 'module';
@@ -52,17 +55,17 @@
 		return library;
 	}
 
-	// The full-screen code, once per page, with the library. If it fails to load, the "Full screen" button
-	// simply never shows: it is hidden until fullscreen.js says it is ready (SPEC §5.5).
-	function addFullscreen() {
-		if ( fullscreenAdded ) {
+	// The full-screen code (and the screenshot code, for a box that asks for it), once per page, with the
+	// library. If one fails to load, its button simply never shows (SPEC §5.5).
+	function addScript( name ) {
+		if ( added[ name ] ) {
 			return;
 		}
-		fullscreenAdded = true;
+		added[ name ] = true;
 		var script = document.createElement( 'script' );
-		script.src = base + 'assets/js/fullscreen.js' + version;
+		script.src = base + 'assets/js/' + name + '.js' + version;
 		script.onerror = function () {
-			fullscreenAdded = false;
+			added[ name ] = false;
 			script.remove();
 		};
 		document.head.appendChild( script );
@@ -216,7 +219,7 @@
 			return;
 		}
 		container.classList.add( 'is-loading' );
-		loadLibrary().then(
+		loadLibrary( container.hasAttribute( 'data-perf3d-screenshot' ) ).then(
 			function () {
 				createViewer( container, url );
 			},

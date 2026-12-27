@@ -73,6 +73,15 @@ class ViewerTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_the_screenshot_labels_print_by_default_and_not_when_turned_off() {
+		$on = Viewer::render( $this->model() );
+		$this->assertStringContainsString( 'data-perf3d-screenshot="Screenshot"', $on );
+		$this->assertStringContainsString( 'data-perf3d-screenshot-error="Could not save the screenshot."', $on );
+
+		$off = Viewer::render( $this->model(), array( 'screenshot' => false ) );
+		$this->assertStringNotContainsString( 'data-perf3d-screenshot', $off );
+	}
+
 	public function test_the_environment_image_is_its_url_and_without_it_the_output_is_v01s() {
 		$env   = self::factory()->attachment->create_object(
 			array(
@@ -187,7 +196,7 @@ class ViewerTest extends WP_UnitTestCase {
 	public function test_an_entry_without_appearance_prints_the_v0_1_markup() {
 		$html = Viewer::render( $this->model() );
 
-		$this->assertStringContainsString( '" data-perf3d-fullscreen="Full screen" data-perf3d-exit="Exit full screen" data-perf3d-reset="Reset view"><', $html );
+		$this->assertStringContainsString( '" data-perf3d-fullscreen="Full screen" data-perf3d-exit="Exit full screen" data-perf3d-reset="Reset view" data-perf3d-screenshot="Screenshot" data-perf3d-screenshot-error="Could not save the screenshot."><', $html );
 		$this->assertStringNotContainsString( 'style=', $html );
 		$this->assertStringNotContainsString( 'shadow-intensity', $html );
 		$this->assertStringNotContainsString( 'exposure', $html );
