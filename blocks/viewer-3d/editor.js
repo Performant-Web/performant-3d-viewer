@@ -8,7 +8,7 @@
 	const { registerBlockType } = wp.blocks;
 	const { createElement: el, Fragment } = wp.element;
 	const { useBlockProps, MediaPlaceholder, MediaReplaceFlow, MediaUpload, MediaUploadCheck, BlockControls, InspectorControls } = wp.blockEditor;
-	const { PanelBody, Button, TextControl, BaseControl } = wp.components;
+	const { PanelBody, Button, TextControl, BaseControl, ColorPalette, RangeControl } = wp.components;
 	const { useSelect } = wp.data;
 	const { __ } = wp.i18n;
 
@@ -75,7 +75,7 @@
 	}
 
 	function Edit( { attributes, setAttributes } ) {
-		const { modelId, posterId, alt } = attributes;
+		const { modelId, posterId, alt, bg, exposure, shadow } = attributes;
 		const blockProps = useBlockProps();
 		const { model, poster } = useSelect(
 			( select ) => ( {
@@ -132,6 +132,42 @@
 						help: __( 'Describe the model for people who can’t see it. Leave empty to use its title.', 'performant-3d-viewer' ),
 						value: alt,
 						onChange: ( value ) => setAttributes( { alt: value } ),
+						__nextHasNoMarginBottom: true,
+						__next40pxDefaultSize: true,
+					} )
+				),
+				el(
+					PanelBody,
+					{ title: __( 'Look', 'performant-3d-viewer' ), initialOpen: false },
+					el(
+						BaseControl,
+						{ id: 'perf3d-block-bg', label: __( 'Background colour', 'performant-3d-viewer' ), __nextHasNoMarginBottom: true },
+						el( ColorPalette, {
+							value: bg || undefined,
+							enableAlpha: false,
+							// Cleared = not set: the model's stored value applies.
+							onChange: ( value ) => setAttributes( { bg: value || '' } ),
+						} )
+					),
+					el( RangeControl, {
+						label: __( 'Exposure', 'performant-3d-viewer' ),
+						value: exposure,
+						min: 0.2,
+						max: 3,
+						step: 0.1,
+						allowReset: true,
+						onChange: ( value ) => setAttributes( { exposure: value } ),
+						__nextHasNoMarginBottom: true,
+						__next40pxDefaultSize: true,
+					} ),
+					el( RangeControl, {
+						label: __( 'Shadow', 'performant-3d-viewer' ),
+						value: shadow,
+						min: 0,
+						max: 2,
+						step: 0.1,
+						allowReset: true,
+						onChange: ( value ) => setAttributes( { shadow: value } ),
 						__nextHasNoMarginBottom: true,
 						__next40pxDefaultSize: true,
 					} )

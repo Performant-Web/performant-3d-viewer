@@ -73,4 +73,67 @@ class AppearanceTest extends WP_UnitTestCase {
 		$this->assertSame( 'background-color:#ffffff', Appearance::style( array( 'bg' => '#fff' ) ) );
 		$this->assertSame( '', Appearance::style( array() ) );
 	}
+
+	public function test_merge_override_wins_per_key() {
+		$stored = array(
+			'bg'       => '#000000',
+			'exposure' => 2.0,
+		);
+		$this->assertSame(
+			array(
+				'bg'       => '#fff',
+				'exposure' => 2.0,
+				'shadow'   => 0.5,
+			),
+			Appearance::merge(
+				$stored,
+				array(
+					'bg'     => '#FFF',
+					'shadow' => '0.5',
+				)
+			)
+		);
+	}
+
+	public function test_merge_ignores_an_invalid_override() {
+		$stored = array(
+			'bg'       => '#000000',
+			'exposure' => 2.0,
+		);
+		$this->assertSame(
+			$stored,
+			Appearance::merge(
+				$stored,
+				array(
+					'bg'       => 'red',
+					'exposure' => '9',
+				)
+			)
+		);
+	}
+
+	public function test_merge_defaults_remove_stored_values() {
+		$stored = array(
+			'bg'       => '#000000',
+			'exposure' => 2.0,
+			'shadow'   => 1.0,
+		);
+		$this->assertSame(
+			array(),
+			Appearance::merge(
+				$stored,
+				array(
+					'bg'       => 'transparent',
+					'exposure' => '1',
+					'shadow'   => '0',
+				)
+			)
+		);
+	}
+
+	public function test_merge_with_an_empty_override_returns_the_stored_values() {
+		$stored = array( 'bg' => '#000000' );
+		$this->assertSame( $stored, Appearance::merge( $stored, array() ) );
+		$this->assertSame( $stored, Appearance::merge( $stored, array( 'bg' => '' ) ) );
+	}
 }

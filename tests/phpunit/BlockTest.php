@@ -88,8 +88,14 @@ class BlockTest extends WP_UnitTestCase {
 					'type'    => 'string',
 					'default' => '',
 				),
+				'bg'       => array(
+					'type'    => 'string',
+					'default' => '',
+				),
+				'exposure' => array( 'type' => 'number' ),
+				'shadow'   => array( 'type' => 'number' ),
 			),
-			array_intersect_key( $type->attributes, array_flip( array( 'modelId', 'posterId', 'alt' ) ) )
+			array_intersect_key( $type->attributes, array_flip( array( 'modelId', 'posterId', 'alt', 'bg', 'exposure', 'shadow' ) ) )
 		);
 		$this->assertFalse( $type->supports['html'] );
 		$this->assertSame( array( 'wide', 'full' ), $type->supports['align'] );
@@ -283,5 +289,44 @@ class BlockTest extends WP_UnitTestCase {
 		$html = $this->block( $chosen );
 
 		$this->assertSame( '<div class="wp-block-performant-viewer-3d">' . Viewer::render( $chosen ) . '</div>', $html );
+	}
+
+	public function test_the_look_attributes_override_the_stored_look() {
+		$product = self::factory()->post->create( array( 'post_type' => 'product' ) );
+		$model   = $this->attachment( 'model/gltf-binary', 'look.glb' );
+		ProductModels::set(
+			$product,
+			array(
+				array(
+					'id'     => $model,
+					'poster' => 0,
+					'after'  => 0,
+					'bg'     => '#000000',
+				),
+			)
+		);
+		$this->go_to( get_permalink( $product ) );
+		the_post();
+
+		$attributes = array(
+			'modelId'  => $model,
+			'bg'       => '#ffffff',
+			'exposure' => 1.5,
+			'shadow'   => 9,
+		);
+		$html       = do_blocks( '<!-- wp:performant/viewer-3d ' . wp_json_encode( $attributes ) . ' /-->' );
+
+		$this->assertStringContainsString( 'style="background-color:#ffffff"', $html );
+		$this->assertStringContainsString( '&quot;exposure&quot;:&quot;1.5&quot;', $html );
+		$this->assertStringNotContainsString( 'shadow-intensity', $html );
+	}
+
+	public function test_away_from_a_product_page_without_a_look_it_is_v01_markup() {
+		$model = $this->attachment( 'model/gltf-binary', 'plain.glb' );
+		$this->assertStringNotContainsString( 'style=', $this->block( $model ) );
+	}
+
+	public function test_the_look_attributes_are_ignored_with_no_model_chosen() {
+		$this->assertSame( '', do_blocks( '<!-- wp:performant/viewer-3d {"modelId":0,"bg":"#ffffff"} /-->' ) );
 	}
 }

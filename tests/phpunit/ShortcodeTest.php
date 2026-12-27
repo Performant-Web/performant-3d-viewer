@@ -163,4 +163,50 @@ class ShortcodeTest extends WP_UnitTestCase {
 		$this->assertSame( Viewer::render( $chosen, array( 'alt' => 'Chair' ) ), $html );
 		$this->assertSame( 1, substr_count( $html, 'class="perf3d-viewer"' ) );
 	}
+
+	/**
+	 * A product page whose box holds one model with a stored black background.
+	 *
+	 * @return int The model's ID.
+	 */
+	private function product_with_black_model(): int {
+		$product       = self::factory()->post->create( array( 'post_type' => 'product' ) );
+		$list          = $this->only( 'Stored look' );
+		$list[0]['bg'] = '#000000';
+		ProductModels::set( $product, $list );
+		$this->visit( $product );
+		return $list[0]['id'];
+	}
+
+	public function test_an_override_wins_over_the_stored_look() {
+		$model = $this->product_with_black_model();
+
+		$this->assertStringContainsString( 'style="background-color:#000000"', do_shortcode( sprintf( '[performant_3d_viewer id="%d"]', $model ) ) );
+		$html = do_shortcode( sprintf( '[performant_3d_viewer id="%d" bg="#ffffff" exposure="1.5"]', $model ) );
+		$this->assertStringContainsString( 'style="background-color:#ffffff"', $html );
+		$this->assertStringContainsString( '&quot;exposure&quot;:&quot;1.5&quot;', $html );
+	}
+
+	public function test_a_bad_override_is_ignored() {
+		$model = $this->product_with_black_model();
+
+		$html = do_shortcode( sprintf( '[performant_3d_viewer id="%d" exposure="9"]', $model ) );
+
+		$this->assertStringNotContainsString( 'exposure', $html );
+		$this->assertStringContainsString( 'background-color:#000000', $html );
+	}
+
+	public function test_away_from_a_product_page_without_an_override_it_is_v01_markup() {
+		$model = $this->model( 'Plain' );
+		$this->assertSame( Viewer::render( $model ), do_shortcode( sprintf( '[performant_3d_viewer id="%d"]', $model ) ) );
+		$this->assertStringContainsString( 'background-color:#ffffff', do_shortcode( sprintf( '[performant_3d_viewer id="%d" bg="#ffffff"]', $model ) ) );
+	}
+
+	public function test_without_an_id_the_look_attributes_are_ignored() {
+		$product = self::factory()->post->create( array( 'post_type' => 'product' ) );
+		ProductModels::set( $product, $this->only( 'No id' ) );
+		$this->visit( $product );
+
+		$this->assertSame( do_shortcode( '[performant_3d_viewer]' ), do_shortcode( '[performant_3d_viewer bg="#ffffff" exposure="2"]' ) );
+	}
 }
