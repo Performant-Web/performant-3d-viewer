@@ -108,3 +108,28 @@
 	display: block;
 	color: #d63638;
 }
+
+/* The environment image: thumbnail, name and buttons on one line that wraps. */
+.perf3d-model__env {
+	margin: 1em 0 0;
+}
+
+.perf3d-model__env-label {
+	display: block;
+	font-weight: 600;
+}
+
+.perf3d-model__env-thumb img {
+	width: 40px;
+	height: 40px;
+	object-fit: cover;
+	vertical-align: middle;
+}
+
+.perf3d-model__env .description {
+	display: block;
+}
+
+.perf3d-model__env-clear[hidden] {
+	display: none;
+}

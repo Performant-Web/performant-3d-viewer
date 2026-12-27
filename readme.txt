@@ -113,6 +113,10 @@ To fix it, open the model in Media → Library and open its file URL in a new ta
 
 A model's "Look" section in the product's "3D models" box keeps only values it accepts: a background colour like #ff0000 (or empty for transparent), an exposure from 0.2 to 3 and a shadow intensity from 0 to 2. The message names the field that was not saved; the others were saved. Enter a value in range and update the product again.
 
+= The environment image is missing. =
+
+A model's environment image (in "Look" in the product's "3D models" box) was deleted from the media library, or is no longer a JPEG, PNG or WebP image. The product page ignores it and keeps the default lighting. Choose another image, or select "Remove", and update the product.
+
 = This glTF file needs separate files or is too large. Export the model as GLB (one file) and upload that. =
 
 A glTF file (.gltf) that points to other files (a .bin buffer or texture images) can't be uploaded on its own, and neither can a glTF over 10 MB. Export the model from your 3D or CAD tool as GLB, which puts the model, buffers and textures in one file, and upload the .glb file instead.
@@ -159,6 +163,7 @@ Deleting the plugin removes which models are shown on which products and the GLB
 
 = 0.1.0 =
 * In development.
+* New: an environment image for each model, chosen in "Look" in the "3D models" box, with a notice when the image has gone missing.
 * New: the shortcode and the block take a background colour, exposure and shadow (`bg`, `exposure`, `shadow`) that win over the values saved for the model.
 * New: the `[performant_3d_viewer]` shortcode, with a poster and a "View in 3D" button. The viewer loads only when a visitor presses the button.
 * New: a "3D models" box on the product edit screen. Add GLB and glTF models from the media library, give each a poster image and a place among the product's images, and remove them.

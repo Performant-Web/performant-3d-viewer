@@ -18,6 +18,8 @@
 	let modelFrame = null;
 	let posterFrame = null;
 	let posterRow = null;
+	let envFrame = null;
+	let envRow = null;
 
 	const rows = () => Array.from( list.querySelectorAll( '.perf3d-model' ) );
 	const speak = ( message ) => window.wp.a11y && window.wp.a11y.speak( message );
@@ -57,7 +59,7 @@
 		}
 	}
 
-	// Field names follow the row order: perf3d_models[<i>][id|poster|after|bg|exposure|shadow].
+	// Field names follow the row order: perf3d_models[<i>][id|poster|after|bg|exposure|shadow|env].
 	function renumber() {
 		rows().forEach( ( row, index ) => {
 			row.querySelector( '.perf3d-model__id' ).name = `perf3d_models[${ index }][id]`;
@@ -150,6 +152,47 @@
 		posterFrame.open();
 	}
 
+	// The environment image: a JPEG, PNG or WebP from the library; empty means not set.
+	function setEnvironment( row, attachment ) {
+		const input = row.querySelector( '.perf3d-model__env-id' );
+		const thumb = row.querySelector( '.perf3d-model__env-thumb' );
+		const clear = row.querySelector( '.perf3d-model__env-clear' );
+		input.value = attachment ? String( attachment.id ) : '';
+		row.querySelector( '.perf3d-model__env-name' ).textContent = attachment ? attachment.filename || attachment.title || '' : '';
+		if ( attachment ) {
+			const size = ( attachment.sizes && ( attachment.sizes.thumbnail || attachment.sizes.full ) ) || attachment;
+			const image = document.createElement( 'img' );
+			image.src = size.url;
+			image.alt = '';
+			thumb.replaceChildren( image );
+		} else {
+			thumb.replaceChildren();
+		}
+		clear.hidden = ! attachment;
+		const missing = row.querySelector( '.perf3d-model__env-missing' );
+		if ( missing ) {
+			missing.remove();
+		}
+	}
+
+	function openEnvFrame( row ) {
+		envRow = row;
+		if ( ! envFrame ) {
+			envFrame = window.wp.media( {
+				title: settings.envFrame,
+				button: { text: settings.envButton },
+				library: { type: [ 'image/jpeg', 'image/png', 'image/webp' ] },
+				multiple: false,
+			} );
+			envFrame.on( 'open', () => showLibrary( envFrame ) );
+			envFrame.on( 'select', () => {
+				setEnvironment( envRow, envFrame.state().get( 'selection' ).first().toJSON() );
+				envRow.querySelector( '.perf3d-model__env-choose' ).focus();
+			} );
+		}
+		envFrame.open();
+	}
+
 	function removeRow( row ) {
 		row.remove();
 		renumber();
@@ -201,6 +244,11 @@
 		const row = event.target.closest( '.perf3d-model' );
 		if ( event.target.closest( '.perf3d-model__poster' ) ) {
 			openPosterFrame( row );
+		} else if ( event.target.closest( '.perf3d-model__env-choose' ) ) {
+			openEnvFrame( row );
+		} else if ( event.target.closest( '.perf3d-model__env-clear, .perf3d-model__env-missing .button-link' ) ) {
+			setEnvironment( row, null );
+			row.querySelector( '.perf3d-model__env-choose' ).focus();
 		} else if ( event.target.closest( '.perf3d-model__remove' ) ) {
 			removeRow( row );
 		} else if ( event.target.closest( '.perf3d-model__convert' ) ) {

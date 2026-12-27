@@ -242,6 +242,72 @@ class ProductPanelTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'Not saved:', $html );
 	}
 
+	public function test_an_environment_image_is_saved_and_shown_again() {
+		$png = $this->attachment( 'png', 'image/png' );
+		$this->post(
+			array(
+				array(
+					'id'    => (string) $this->model(),
+					'after' => '0',
+					'env'   => (string) $png,
+				),
+			)
+		);
+
+		ProductPanel::save( $this->product );
+
+		$this->assertSame( $png, ProductModels::get( $this->product )[0]['env'] );
+		$html = $this->render_box();
+		$this->assertStringContainsString( 'name="perf3d_models[0][env]" value="' . $png . '"', $html );
+		$this->assertStringContainsString( 'Choose image', $html );
+		$this->assertStringContainsString( 'Keep it under 1 MB', $html );
+		$this->assertStringNotContainsString( 'The environment image is missing.', $html );
+	}
+
+	public function test_a_pdf_is_not_stored_as_the_environment_image() {
+		$pdf = $this->attachment( 'pdf', 'application/pdf' );
+		$this->post(
+			array(
+				array(
+					'id'    => (string) $this->model(),
+					'after' => '0',
+					'env'   => (string) $pdf,
+				),
+			)
+		);
+
+		ProductPanel::save( $this->product );
+		$saved = ProductModels::get( $this->product );
+
+		$_GET[ ProductPanel::ARG_INVALID ] = $saved[0]['id'] . ':env';
+		$html                              = $this->render_box();
+		unset( $_GET[ ProductPanel::ARG_INVALID ] );
+
+		$this->assertArrayNotHasKey( 'env', $saved[0] );
+		$this->assertStringContainsString( 'Not saved: Environment image was not valid.', $html );
+	}
+
+	public function test_a_deleted_environment_image_is_reported_with_remove() {
+		$png = $this->attachment( 'png', 'image/png' );
+		$this->post(
+			array(
+				array(
+					'id'    => (string) $this->model(),
+					'after' => '0',
+					'env'   => (string) $png,
+				),
+			)
+		);
+		ProductPanel::save( $this->product );
+		wp_delete_attachment( $png, true );
+
+		$html = $this->render_box();
+
+		$this->assertStringContainsString( 'The environment image is missing.', $html );
+		$this->assertStringContainsString( 'perf3d-model__env-remove', $html );
+		$this->assertStringContainsString( '<details class="perf3d-model__look" open>', $html );
+	}
+
 	public function test_an_invalid_field_is_left_out_and_named_on_the_redirect() {
 		$this->post(
 			array(

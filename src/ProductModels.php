@@ -52,6 +52,18 @@ final class ProductModels {
 	}
 
 	/**
+	 * As get(), but an environment image that is gone or no longer allowed is kept in `env`, so the box can
+	 * say it is missing (SPEC F9). Never use it to render the front end.
+	 *
+	 * @param int $product_id Product (post) ID.
+	 * @return list<Model>
+	 */
+	public static function get_for_editing( int $product_id ): array {
+		$stored = get_post_meta( $product_id, self::META_KEY, true );
+		return is_array( $stored ) ? self::validate( $stored, true ) : array();
+	}
+
+	/**
 	 * Sanitise and save the list; an empty result deletes the meta.
 	 *
 	 * @param int                 $product_id Product (post) ID.
@@ -143,10 +155,11 @@ final class ProductModels {
 	/**
 	 * Well-formed entries whose attachment is a model; a poster that isn't an image becomes 0.
 	 *
-	 * @param array<mixed, mixed> $entries Raw entries.
+	 * @param array<mixed, mixed> $entries       Raw entries.
+	 * @param bool                $keep_gone_env Keep a stored `env` that no longer validates (for the box).
 	 * @return list<Model>
 	 */
-	private static function validate( array $entries ): array {
+	private static function validate( array $entries, bool $keep_gone_env = false ): array {
 		$models = array();
 		foreach ( $entries as $entry ) {
 			if ( ! is_array( $entry ) ) {
@@ -176,6 +189,8 @@ final class ProductModels {
 			}
 			if ( isset( $look['env'] ) ) {
 				$model['env'] = (int) $look['env'];
+			} elseif ( $keep_gone_env && isset( $entry['env'] ) && is_int( $entry['env'] ) && $entry['env'] > 0 ) {
+				$model['env'] = $entry['env'];
 			}
 			$models[] = $model;
 		}

@@ -113,6 +113,23 @@ test.describe( 'Product panel', () => {
 		await expect( page.locator( '.perf3d-viewer' ).first() ).toHaveCSS( 'background-color', 'rgb(255, 0, 0)' );
 	} );
 
+	test( 'choose an environment image in "Look", update: the viewer starts with it as its environment-image', async ( { page, admin } ) => {
+		await openProduct( page, admin );
+		const row = box( page ).locator( '.perf3d-model' );
+		await row.locator( 'summary', { hasText: 'Look' } ).click();
+		await row.getByRole( 'button', { name: 'Choose image' } ).click();
+		await modal( page ).locator( 'li.attachment[aria-label="perf3d-panel-poster"]' ).click();
+		await modal( page ).getByRole( 'button', { name: 'Use as environment image' } ).click();
+		await expect( row.locator( '.perf3d-model__env-name' ) ).toContainText( 'perf3d-panel-poster' );
+		await page.locator( '#publish' ).click();
+		await update( page );
+
+		await expect( row.locator( '.perf3d-model__env-id' ) ).not.toHaveValue( '' );
+		await page.goto( `/?p=${ ids.product }` );
+		await page.locator( '.perf3d-viewer' ).first().getByRole( 'button', { name: 'View in 3D' } ).click();
+		await expect( page.locator( 'model-viewer' ).first() ).toHaveAttribute( 'environment-image', /perf3d-panel-poster[^/]*\.png$/ );
+	} );
+
 	test( 'remove the row, update: the panel is empty and the images are unchanged', async ( { page, admin } ) => {
 		await openProduct( page, admin );
 		await box( page ).getByRole( 'button', { name: 'Remove' } ).click();
