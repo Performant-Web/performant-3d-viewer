@@ -106,13 +106,13 @@ final class Appearance {
 	 * ('transparent', exposure 1, shadow 0) removes the stored value.
 	 *
 	 * @param array<mixed, mixed> $stored       Cleaned stored values.
-	 * @param array<mixed, mixed> $raw_override Raw bg, exposure, shadow.
+	 * @param array<mixed, mixed> $raw_override Raw bg, exposure, shadow, env, height, ratio.
 	 * @return array<string, string|float|int>
 	 */
 	public static function merge( array $stored, array $raw_override ): array {
 		$cleaned = self::clean( $raw_override );
 		$merged  = self::clean( $stored )['values'];
-		foreach ( array( 'bg', 'exposure', 'shadow' ) as $key ) {
+		foreach ( array( 'bg', 'exposure', 'shadow', 'env' ) as $key ) {
 			$given = isset( $raw_override[ $key ] ) && '' !== $raw_override[ $key ];
 			if ( ! $given || in_array( $key, $cleaned['invalid'], true ) ) {
 				continue;
@@ -121,6 +121,11 @@ final class Appearance {
 			if ( isset( $cleaned['values'][ $key ] ) ) {
 				$merged[ $key ] = $cleaned['values'][ $key ];
 			}
+		}
+		if ( isset( $cleaned['values']['height'] ) || isset( $cleaned['values']['ratio'] ) ) {
+			// F10: one of height or ratio, so a valid override replaces both stored values.
+			unset( $merged['height'], $merged['ratio'] );
+			$merged = array_merge( $merged, array_intersect_key( $cleaned['values'], array_flip( array( 'height', 'ratio' ) ) ) );
 		}
 		ksort( $merged );
 		return $merged;

@@ -10,6 +10,7 @@ namespace Performant\ThreeDViewer\Elementor;
 use Elementor\Controls_Manager;
 use Elementor\Widget_Base;
 use Performant\ThreeDViewer\Formats;
+use Performant\ThreeDViewer\Viewer;
 use Performant\ThreeDViewer\Shortcode;
 
 /**
@@ -83,6 +84,105 @@ class ViewerWidget extends Widget_Base {
 			)
 		);
 		$this->end_controls_section();
+		$this->register_look_controls();
+	}
+
+	/**
+	 * The "Look" section (F8 to F11): each setting empty or default means "not set", so the model's stored value stays.
+	 */
+	private function register_look_controls(): void {
+		$this->start_controls_section(
+			'perf3d_look',
+			array(
+				'label' => __( 'Look', 'performant-3d-viewer' ),
+				'tab'   => Controls_Manager::TAB_STYLE,
+			)
+		);
+		$this->add_control(
+			'bg',
+			array(
+				'label'       => __( 'Background colour', 'performant-3d-viewer' ),
+				'type'        => Controls_Manager::COLOR,
+				'description' => __( 'Solid colours only.', 'performant-3d-viewer' ),
+			)
+		);
+		foreach ( array(
+			'exposure' => array( __( 'Exposure', 'performant-3d-viewer' ), 0.2, 3 ),
+			'shadow'   => array( __( 'Shadow intensity', 'performant-3d-viewer' ), 0, 2 ),
+		) as $name => list( $label, $min, $max ) ) {
+			$this->add_control(
+				$name,
+				array(
+					'label' => $label,
+					'type'  => Controls_Manager::NUMBER,
+					'min'   => $min,
+					'max'   => $max,
+					'step'  => 0.1,
+				)
+			);
+		}
+		$this->add_control(
+			'env',
+			array(
+				'label'       => __( 'Environment image', 'performant-3d-viewer' ),
+				'type'        => Controls_Manager::MEDIA,
+				'media_types' => array( 'image' ),
+			)
+		);
+		$this->add_control(
+			'size',
+			array(
+				'label'   => __( 'Size', 'performant-3d-viewer' ),
+				'type'    => Controls_Manager::SELECT,
+				'default' => '',
+				'options' => array(
+					''       => __( 'Default', 'performant-3d-viewer' ),
+					'height' => __( 'Height', 'performant-3d-viewer' ),
+					'1:1'    => '1:1',
+					'4:3'    => '4:3',
+					'16:9'   => '16:9',
+					'3:4'    => '3:4',
+				),
+			)
+		);
+		$this->add_control(
+			'height',
+			array(
+				'label'     => __( 'Height (px)', 'performant-3d-viewer' ),
+				'type'      => Controls_Manager::NUMBER,
+				'min'       => 100,
+				'max'       => 2000,
+				'condition' => array( 'size' => 'height' ),
+			)
+		);
+		$this->add_control(
+			'screenshot',
+			array(
+				'label'        => __( 'Show the screenshot button', 'performant-3d-viewer' ),
+				'type'         => Controls_Manager::SWITCHER,
+				'return_value' => 'yes',
+				'default'      => 'yes',
+			)
+		);
+		$this->end_controls_section();
+	}
+
+	/**
+	 * The look overrides from the settings, raw: Appearance::merge() drops what is invalid or unset.
+	 *
+	 * @param array<string, mixed> $settings The widget's settings.
+	 * @return array<string, mixed>
+	 */
+	private function overrides( array $settings ): array {
+		$size = (string) ( $settings['size'] ?? '' );
+		return array(
+			'bg'       => $settings['bg'] ?? '',
+			'exposure' => $settings['exposure'] ?? '',
+			'shadow'   => $settings['shadow'] ?? '',
+			'env'      => (string) absint( $settings['env']['id'] ?? 0 ),
+			'height'   => 'height' === $size ? (string) ( $settings['height'] ?? '' ) : '',
+			'ratio'    => '' !== $size && 'height' !== $size ? $size : '',
+		);
 	}
 
 	/**
@@ -100,13 +200,21 @@ class ViewerWidget extends Widget_Base {
 			return;
 		}
 
-		// The same code path as the shortcode; with no model it prints the current product's models, elsewhere ''.
-		$atts = 0 === $model_id ? array() : array(
-			'id'     => (string) $model_id,
-			'poster' => (string) $poster,
-			'alt'    => $alt,
+		if ( 0 === $model_id ) {
+			// With no model the overrides are ignored: the current product's models print, elsewhere ''.
+			echo Shortcode::render( array() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Viewer::render() escapes its markup.
+			return;
+		}
+
+		$args = array(
+			'poster'     => $poster,
+			'appearance' => Shortcode::look( $model_id, $this->overrides( $settings ) ),
+			'screenshot' => 'yes' === ( $settings['screenshot'] ?? 'yes' ) && Shortcode::screenshot( $model_id ),
 		);
-		echo Shortcode::render( $atts ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Viewer::render() escapes its markup.
+		if ( '' !== $alt ) {
+			$args['alt'] = $alt;
+		}
+		echo Viewer::render( $model_id, $args ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Viewer::render() escapes its markup.
 	}
 
 	/**

@@ -68,7 +68,7 @@ final class Shortcode {
 	 * shadow) then win per key (F8).
 	 *
 	 * @param int                  $model_id The model's attachment ID.
-	 * @param array<string, mixed> $raw      Raw attributes holding bg, exposure, shadow.
+	 * @param array<string, mixed> $raw      Raw overrides: bg, exposure, shadow (the shortcode's) and env, height, ratio (the Elementor widget's).
 	 * @return array<string, string|float|int>
 	 */
 	public static function look( int $model_id, array $raw ): array {
@@ -88,6 +88,9 @@ final class Shortcode {
 				'bg'       => $raw['bg'] ?? '',
 				'exposure' => $raw['exposure'] ?? '',
 				'shadow'   => $raw['shadow'] ?? '',
+				'env'      => $raw['env'] ?? '',
+				'height'   => $raw['height'] ?? '',
+				'ratio'    => $raw['ratio'] ?? '',
 			)
 		);
 	}

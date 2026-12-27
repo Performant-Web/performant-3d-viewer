@@ -12,6 +12,11 @@ namespace Elementor;
 if ( ! class_exists( Controls_Manager::class, false ) ) {
 	class Controls_Manager {
 		const TAB_CONTENT = 'content';
+		const TAB_STYLE   = 'style';
+		const COLOR       = 'color';
+		const NUMBER      = 'number';
+		const SELECT      = 'select';
+		const SWITCHER    = 'switcher';
 		const MEDIA       = 'media';
 		const TEXT        = 'text';
 	}
