@@ -11,7 +11,10 @@
 	"attributes": {
 		"modelId": { "type": "number", "default": 0 },
 		"posterId": { "type": "number", "default": 0 },
-		"alt": { "type": "string", "default": "" }
+		"alt": { "type": "string", "default": "" },
+		"bg": { "type": "string", "default": "" },
+		"exposure": { "type": "number" },
+		"shadow": { "type": "number" }
 	},
 	"supports": {
 		"html": false,

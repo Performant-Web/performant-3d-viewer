@@ -50,7 +50,7 @@ In a block theme's Single Product template (Appearance → Editor → Templates 
 If your theme or page builder doesn't show the product gallery, add a model where you want it with either:
 
 * The block: in the block editor, click Add block (+), search for "3D Viewer" (it is in the Media category) and choose a GLB or glTF model. Its Settings panel has the poster image and the alt text.
-* The shortcode, for page builders: `[performant_3d_viewer id="123" poster="456" alt="Oak chair" class="my-class"]`. `id` is the model's attachment ID in the media library. `poster` is the attachment ID of the poster image, `alt` is the alt text and `class` adds CSS classes to the viewer. Only `id` is needed, except on a single product page, where the shortcode can be used without it (see Shortcode above).
+* The shortcode, for page builders: `[performant_3d_viewer id="123" poster="456" alt="Oak chair" class="my-class"]`. `id` is the model's attachment ID in the media library. `poster` is the attachment ID of the poster image, `alt` is the alt text and `class` adds CSS classes to the viewer. `bg` (a colour like #ffffff, or `transparent`), `exposure` (0.2 to 3) and `shadow` (0 to 2) set the look and win over the values saved in the product's "3D models" box; a value that is not valid is ignored. Only `id` is needed, except on a single product page, where the shortcode can be used without it (see Shortcode above).
 
 = Third-party libraries =
 
@@ -159,6 +159,7 @@ Deleting the plugin removes which models are shown on which products and the GLB
 
 = 0.1.0 =
 * In development.
+* New: the shortcode and the block take a background colour, exposure and shadow (`bg`, `exposure`, `shadow`) that win over the values saved for the model.
 * New: the `[performant_3d_viewer]` shortcode, with a poster and a "View in 3D" button. The viewer loads only when a visitor presses the button.
 * New: a "3D models" box on the product edit screen. Add GLB and glTF models from the media library, give each a poster image and a place among the product's images, and remove them.
 * New: models show in the WooCommerce product gallery, mixed with the product's images at the places you chose, each with its own thumbnail. The 3D viewer loads only when a shopper opens it. The lightbox shows the model's poster for now.

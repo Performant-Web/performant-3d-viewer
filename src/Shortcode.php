@@ -8,7 +8,7 @@
 namespace Performant\ThreeDViewer;
 
 /**
- * [performant_3d_viewer id="123" poster="456" alt="…" class="…"] prints one viewer. Without an id, on a
+ * [performant_3d_viewer id="123" poster="456" alt="…" class="…" bg exposure shadow] prints one viewer. Without an id, on a
  * single product page, it prints that product's models from the "3D models" box, so a builder's shared
  * product template (Oxygen) can show them (#67).
  */
@@ -32,10 +32,13 @@ final class Shortcode {
 	public static function render( $atts ): string {
 		$atts = shortcode_atts(
 			array(
-				'id'     => 0,
-				'poster' => 0,
-				'alt'    => '',
-				'class'  => '',
+				'id'       => 0,
+				'poster'   => 0,
+				'alt'      => '',
+				'class'    => '',
+				'bg'       => '',
+				'exposure' => '',
+				'shadow'   => '',
 			),
 			is_array( $atts ) ? $atts : array(),
 			self::TAG
@@ -47,14 +50,45 @@ final class Shortcode {
 		}
 
 		$args = array(
-			'poster' => absint( $atts['poster'] ),
-			'class'  => (string) $atts['class'],
+			'poster'     => absint( $atts['poster'] ),
+			'class'      => (string) $atts['class'],
+			'appearance' => self::look( $model_id, $atts ),
 		);
 		if ( '' !== $atts['alt'] ) {
 			$args['alt'] = (string) $atts['alt'];
 		}
 
 		return Viewer::render( $model_id, $args );
+	}
+
+	/**
+	 * The look for one chosen model: on a single product page whose "3D models" box holds it, the first
+	 * entry's stored values are the base; anywhere else the base is empty. The overrides (bg, exposure,
+	 * shadow) then win per key (F8).
+	 *
+	 * @param int                  $model_id The model's attachment ID.
+	 * @param array<string, mixed> $raw      Raw attributes holding bg, exposure, shadow.
+	 * @return array<string, string|float>
+	 */
+	public static function look( int $model_id, array $raw ): array {
+		$stored     = array();
+		$product_id = (int) get_the_ID();
+		if ( $product_id > 0 && is_singular( 'product' ) && 'product' === get_post_type( $product_id ) ) {
+			foreach ( ProductModels::get( $product_id ) as $model ) {
+				if ( $model['id'] === $model_id ) {
+					$stored = ProductModels::appearance( $model );
+					break;
+				}
+			}
+		}
+		return Appearance::merge(
+			$stored,
+			array(
+				'bg'       => $raw['bg'] ?? '',
+				'exposure' => $raw['exposure'] ?? '',
+				'shadow'   => $raw['shadow'] ?? '',
+			)
+		);
 	}
 
 	/**

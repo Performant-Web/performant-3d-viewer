@@ -74,7 +74,10 @@ final class Block {
 	 * @param array<string, mixed> $attributes Block attributes.
 	 */
 	private static function chosen( int $model_id, array $attributes ): string {
-		$args = array( 'poster' => absint( $attributes['posterId'] ?? 0 ) );
+		$args = array(
+			'poster'     => absint( $attributes['posterId'] ?? 0 ),
+			'appearance' => Shortcode::look( $model_id, $attributes ),
+		);
 		$alt  = trim( (string) ( $attributes['alt'] ?? '' ) );
 		// Like the shortcode: no alt text means the model's title.
 		if ( '' !== $alt ) {

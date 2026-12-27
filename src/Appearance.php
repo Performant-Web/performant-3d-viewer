@@ -54,6 +54,32 @@ final class Appearance {
 	}
 
 	/**
+	 * A stored look with an override (shortcode or block) on top: each override that is set and valid wins
+	 * over the stored value for its key; an invalid one is ignored. An override equal to the default
+	 * ('transparent', exposure 1, shadow 0) removes the stored value.
+	 *
+	 * @param array<mixed, mixed> $stored       Cleaned stored values.
+	 * @param array<mixed, mixed> $raw_override Raw bg, exposure, shadow.
+	 * @return array<string, string|float>
+	 */
+	public static function merge( array $stored, array $raw_override ): array {
+		$cleaned = self::clean( $raw_override );
+		$merged  = self::clean( $stored )['values'];
+		foreach ( array( 'bg', 'exposure', 'shadow' ) as $key ) {
+			$given = isset( $raw_override[ $key ] ) && '' !== $raw_override[ $key ];
+			if ( ! $given || in_array( $key, $cleaned['invalid'], true ) ) {
+				continue;
+			}
+			unset( $merged[ $key ] );
+			if ( isset( $cleaned['values'][ $key ] ) ) {
+				$merged[ $key ] = $cleaned['values'][ $key ];
+			}
+		}
+		ksort( $merged );
+		return $merged;
+	}
+
+	/**
 	 * The <model-viewer> attributes for cleaned values.
 	 *
 	 * @param array<mixed, mixed> $values As returned by clean().
