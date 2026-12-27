@@ -113,6 +113,10 @@ To fix it, open the model in Media → Library and open its file URL in a new ta
 
 A model's "Look" section in the product's "3D models" box keeps only values it accepts: a background colour like #ff0000 (or empty for transparent), an exposure from 0.2 to 3 and a shadow intensity from 0 to 2. The message names the field that was not saved; the others were saved. Enter a value in range and update the product again.
 
+= Why does "Size" not change the product gallery? =
+
+"Size" in a model's "Look" (Default, a height in pixels, or a ratio such as 16:9) sets the box of the shortcode and the block, so the page does not move when the viewer starts. In the product gallery the size of your gallery is kept.
+
 = The environment image is missing. =
 
 A model's environment image (in "Look" in the product's "3D models" box) was deleted from the media library, or is no longer a JPEG, PNG or WebP image. The product page ignores it and keeps the default lighting. Choose another image, or select "Remove", and update the product.
@@ -163,6 +167,7 @@ Deleting the plugin removes which models are shown on which products and the GLB
 
 = 0.1.0 =
 * In development.
+* New: a size for each model (Default, a height or a ratio) in "Look" in the "3D models" box, used by the shortcode and the block and never in the gallery.
 * New: an environment image for each model, chosen in "Look" in the "3D models" box, with a notice when the image has gone missing.
 * New: the shortcode and the block take a background colour, exposure and shadow (`bg`, `exposure`, `shadow`) that win over the values saved for the model.
 * New: the `[performant_3d_viewer]` shortcode, with a poster and a "View in 3D" button. The viewer loads only when a visitor presses the button.

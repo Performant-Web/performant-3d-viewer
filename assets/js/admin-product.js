@@ -59,16 +59,29 @@
 		}
 	}
 
-	// Field names follow the row order: perf3d_models[<i>][id|poster|after|bg|exposure|shadow|env].
+	// Field names follow the row order: perf3d_models[<i>][id|poster|after|bg|exposure|shadow|env|height|ratio].
 	function renumber() {
 		rows().forEach( ( row, index ) => {
 			row.querySelector( '.perf3d-model__id' ).name = `perf3d_models[${ index }][id]`;
 			row.querySelector( '.perf3d-model__poster-id' ).name = `perf3d_models[${ index }][poster]`;
-			row.querySelector( 'select' ).name = `perf3d_models[${ index }][after]`;
+			row.querySelector( 'select:not(.perf3d-model__size)' ).name = `perf3d_models[${ index }][after]`;
 			row.querySelectorAll( '[data-field]' ).forEach( ( input ) => {
 				input.name = `perf3d_models[${ index }][${ input.dataset.field }]`;
 			} );
 		} );
+	}
+
+	// "Size": the select picks Default, Height or a ratio; the hidden ratio and the height field are what is
+	// posted, and the one not chosen is emptied.
+	function applySize( select ) {
+		const row = select.closest( '.perf3d-model' );
+		const height = row.querySelector( '.perf3d-model__height' );
+		const isHeight = select.value === 'height';
+		row.querySelector( '.perf3d-model__ratio' ).value = isHeight ? '' : select.value;
+		row.querySelector( '.perf3d-model__height-label' ).hidden = ! isHeight;
+		if ( ! isHeight ) {
+			height.value = '';
+		}
 	}
 
 	function updateAddButton() {
@@ -85,7 +98,7 @@
 		name.textContent = attachment.filename || attachment.title || String( attachment.id );
 		row.querySelectorAll( '[aria-describedby]' ).forEach( ( el ) => el.setAttribute( 'aria-describedby', nameId ) );
 		row.querySelector( '.perf3d-model__id' ).value = String( attachment.id );
-		fillPositions( row.querySelector( 'select' ), Infinity );
+		fillPositions( row.querySelector( 'select:not(.perf3d-model__size)' ), Infinity );
 		return row;
 	}
 
@@ -98,7 +111,7 @@
 		initPickers( added );
 		renumber();
 		updateAddButton();
-		added[ 0 ].querySelector( 'select' ).focus();
+		added[ 0 ].querySelector( 'select:not(.perf3d-model__size)' ).focus();
 		speak( settings.added );
 	}
 
@@ -256,8 +269,16 @@
 		}
 	} );
 	// The images may have changed since the page loaded: refresh the choices before the list opens.
+	list.addEventListener( 'change', ( event ) => {
+		if ( event.target.matches( '.perf3d-model__size' ) ) {
+			applySize( event.target );
+			if ( event.target.value === 'height' ) {
+				event.target.closest( '.perf3d-model' ).querySelector( '.perf3d-model__height' ).focus();
+			}
+		}
+	} );
 	list.addEventListener( 'focusin', ( event ) => {
-		if ( event.target.matches( 'select' ) ) {
+		if ( event.target.matches( 'select:not(.perf3d-model__size)' ) ) {
 			fillPositions( event.target, Number( event.target.value ) );
 		}
 	} );

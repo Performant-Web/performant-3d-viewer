@@ -93,6 +93,7 @@ final class LookFields {
 				'bg' === $key ? '<span class="description">' . esc_html__( 'Empty: transparent.', 'performant-3d-viewer' ) . '</span>' : ''
 			);
 		}
+		self::size( $field, $model, $invalid );
 		self::environment( $field, $env );
 		echo '<span class="perf3d-model__invalid" aria-live="polite">';
 		foreach ( $invalid as $key ) {
@@ -103,6 +104,40 @@ final class LookFields {
 			echo '<span class="perf3d-model__env-missing">' . esc_html__( 'The environment image is missing.', 'performant-3d-viewer' ) . ' <button type="button" class="button-link button-link-delete perf3d-model__env-remove">' . esc_html__( 'Remove', 'performant-3d-viewer' ) . '</button></span>';
 		}
 		echo '</span></fieldset></details>';
+	}
+
+	/**
+	 * The box size (F10): "Default", "Height" or a ratio. The select only chooses; the posted values are the
+	 * height field and a hidden ratio, and the one not chosen is posted empty (admin-product.js keeps them so).
+	 *
+	 * @param string $field   The row's field name prefix.
+	 * @param array  $model   The model.
+	 * @param array  $invalid Names of the fields the last save did not keep.
+	 * @phpstan-param Model $model
+	 * @phpstan-param list<string> $invalid
+	 */
+	private static function size( string $field, array $model, array $invalid ): void {
+		$height  = $model['height'] ?? 0;
+		$ratio   = $model['ratio'] ?? '';
+		$choices = array(
+			''       => __( 'Default', 'performant-3d-viewer' ),
+			'height' => __( 'Height', 'performant-3d-viewer' ),
+		);
+		foreach ( array( '1:1', '4:3', '16:9', '3:4' ) as $option ) {
+			$choices[ $option ] = $option;
+		}
+		$chosen = $height > 0 ? 'height' : $ratio;
+		$id     = 'perf3d-size-' . md5( $field );
+
+		echo '<p class="perf3d-model__size-row"><label>' . esc_html__( 'Size', 'performant-3d-viewer' ) . ' <select class="perf3d-model__size"' . ( in_array( 'ratio', $invalid, true ) ? ' aria-invalid="true"' : '' ) . '>';
+		foreach ( $choices as $value => $label ) {
+			echo '<option value="' . esc_attr( (string) $value ) . '"' . selected( $chosen, (string) $value, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select></label> ';
+		echo '<label class="perf3d-model__height-label"' . ( 'height' === $chosen ? '' : ' hidden' ) . '>' . esc_html__( 'Height (px)', 'performant-3d-viewer' ) . ' ';
+		echo '<input type="number" class="perf3d-model__field perf3d-model__height" data-field="height" min="100" max="2000" step="1" name="' . esc_attr( $field . '[height]' ) . '" value="' . esc_attr( $height > 0 ? (string) $height : '' ) . '"' . ( in_array( 'height', $invalid, true ) ? ' aria-invalid="true"' : '' ) . '></label>';
+		echo '<input type="hidden" class="perf3d-model__ratio" data-field="ratio" name="' . esc_attr( $field . '[ratio]' ) . '" value="' . esc_attr( $ratio ) . '">';
+		echo '<span class="description" id="' . esc_attr( $id ) . '">' . esc_html__( "Used by the shortcode and the block. In the product gallery the gallery's size is kept.", 'performant-3d-viewer' ) . '</span></p>';
 	}
 
 	/**
@@ -155,6 +190,8 @@ final class LookFields {
 			'exposure' => __( 'Exposure', 'performant-3d-viewer' ),
 			'shadow'   => __( 'Shadow intensity', 'performant-3d-viewer' ),
 			'env'      => __( 'Environment image', 'performant-3d-viewer' ),
+			'height'   => __( 'Height', 'performant-3d-viewer' ),
+			'ratio'    => __( 'Size', 'performant-3d-viewer' ),
 		);
 	}
 

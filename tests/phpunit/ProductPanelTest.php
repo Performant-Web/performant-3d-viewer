@@ -242,6 +242,78 @@ class ProductPanelTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'Not saved:', $html );
 	}
 
+	public function test_a_height_is_saved_and_shown_again() {
+		$this->post(
+			array(
+				array(
+					'id'     => (string) $this->model(),
+					'after'  => '0',
+					'height' => '500',
+					'ratio'  => '',
+				),
+			)
+		);
+
+		ProductPanel::save( $this->product );
+
+		$this->assertSame( 500, ProductModels::get( $this->product )[0]['height'] );
+		$html = $this->render_box();
+		$this->assertStringContainsString( 'name="perf3d_models[0][height]"', $html );
+		$this->assertStringContainsString( 'value="500"', $html );
+		$this->assertStringContainsString( '<option value="height" selected=\'selected\'>Height</option>', $html );
+		$this->assertStringContainsString( 'Height (px)', $html );
+	}
+
+	public function test_a_height_of_5_is_refused_and_named() {
+		$this->post(
+			array(
+				array(
+					'id'     => (string) $this->model(),
+					'after'  => '0',
+					'height' => '5',
+				),
+			)
+		);
+
+		ProductPanel::save( $this->product );
+		$saved = ProductModels::get( $this->product );
+		$id    = $saved[0]['id'];
+
+		$this->assertArrayNotHasKey( 'height', $saved[0] );
+		$this->assertStringContainsString( 'perf3d_invalid=' . $id . ':height', ProductPanel::add_invalid_to_redirect( 'https://example.org/wp-admin/post.php' ) );
+		$_GET[ ProductPanel::ARG_INVALID ] = $id . ':height';
+		$this->assertStringContainsString( 'Not saved: Height was not valid.', $this->render_box() );
+	}
+
+	public function test_a_ratio_is_saved_and_one_posted_by_hand_is_refused() {
+		$this->post(
+			array(
+				array(
+					'id'    => (string) $this->model(),
+					'after' => '0',
+					'ratio' => '16:9',
+				),
+			)
+		);
+		ProductPanel::save( $this->product );
+		$this->assertSame( '16:9', ProductModels::get( $this->product )[0]['ratio'] );
+
+		$this->post(
+			array(
+				array(
+					'id'    => (string) $this->model(),
+					'after' => '0',
+					'ratio' => '2:1',
+				),
+			)
+		);
+		ProductPanel::save( $this->product );
+		$saved = ProductModels::get( $this->product );
+		$this->assertArrayNotHasKey( 'ratio', $saved[0] );
+		$_GET[ ProductPanel::ARG_INVALID ] = $saved[0]['id'] . ':ratio';
+		$this->assertStringContainsString( 'Not saved: Size was not valid.', $this->render_box() );
+	}
+
 	public function test_an_environment_image_is_saved_and_shown_again() {
 		$png = $this->attachment( 'png', 'image/png' );
 		$this->post(
