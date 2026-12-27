@@ -115,6 +115,24 @@ test.describe( 'Viewer failures', () => {
 		}
 	}
 
+	test( 'an environment image that 404s: the viewer starts, loads, and keeps F4\'s lighting', async ( { page }, testInfo ) => {
+		const errors = pageErrors( page );
+		await page.route( '**/perf3d-missing-env.jpg', ( route ) => route.fulfill( { status: 404 } ) );
+		await page.goto( path( pages.box ) );
+		const container = page.locator( '.perf3d-viewer' );
+		// The box's attributes as a model with an `env` would print them (the URL is the one that 404s).
+		await container.evaluate( ( element ) => {
+			const attributes = JSON.parse( element.getAttribute( 'data-perf3d-attributes' ) ?? '{}' );
+			attributes[ 'environment-image' ] = '/wp-content/uploads/perf3d-missing-env.jpg';
+			element.setAttribute( 'data-perf3d-attributes', JSON.stringify( attributes ) );
+		} );
+		await press( container.getByRole( 'button', { name: 'View in 3D' } ), testInfo );
+		await expect( container ).toHaveClass( /is-loaded/, { timeout: 30_000 } );
+		await expect( container.getByText( '3D view unavailable' ) ).toBeHidden();
+		await expect( container.locator( 'model-viewer' ) ).toHaveAttribute( 'environment-image', 'neutral' );
+		expect( errors ).toEqual( [] );
+	} );
+
 	test.describe( 'gallery', () => {
 		test.beforeAll( () => {
 			test.skip( ! installedThemes().includes( THEME ), `${ THEME } isn't installed, although global-setup.ts installs it (#38)` );

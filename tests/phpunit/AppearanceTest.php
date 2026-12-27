@@ -56,6 +56,45 @@ class AppearanceTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_environment_image_keeps_jpeg_png_and_webp_only() {
+		foreach ( array( 'image/jpeg', 'image/png', 'image/webp' ) as $mime ) {
+			$id     = $this->attachment( $mime );
+			$result = Appearance::clean( array( 'env' => $id ) );
+			$this->assertSame( array( 'env' => $id ), $result['values'], $mime );
+			$this->assertSame( array(), $result['invalid'], $mime );
+		}
+		foreach ( array( $this->attachment( 'application/pdf' ), $this->attachment( 'image/gif' ), 999999, -3, 'abc' ) as $bad ) {
+			$result = Appearance::clean( array( 'env' => $bad ) );
+			$this->assertSame( array(), $result['values'] );
+			$this->assertSame( array( 'env' ), $result['invalid'] );
+		}
+		foreach ( array( 0, '0', '' ) as $unset ) {
+			$this->assertSame(
+				array(
+					'values'  => array(),
+					'invalid' => array(),
+				),
+				Appearance::clean( array( 'env' => $unset ) )
+			);
+		}
+	}
+
+	public function test_an_environment_image_that_was_deleted_gives_no_attribute() {
+		$id = $this->attachment( 'image/png' );
+		$this->assertSame( array( 'environment-image' => wp_get_attachment_url( $id ) ), Appearance::attributes( array( 'env' => $id ) ) );
+		wp_delete_attachment( $id, true );
+		$this->assertSame( array(), Appearance::attributes( array( 'env' => $id ) ) );
+	}
+
+	private function attachment( string $mime ): int {
+		return self::factory()->attachment->create_object(
+			array(
+				'file'           => 'env.' . substr( $mime, strpos( $mime, '/' ) + 1 ),
+				'post_mime_type' => $mime,
+			)
+		);
+	}
+
 	public function test_attributes_and_style() {
 		$this->assertSame(
 			array(

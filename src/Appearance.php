@@ -16,8 +16,8 @@ final class Appearance {
 	/**
 	 * Cleans the settings; a value that is not valid is dropped (the default is used), never clamped.
 	 *
-	 * @param array<mixed, mixed> $raw Raw settings: bg, exposure, shadow.
-	 * @return array{values: array<string, string|float>, invalid: list<string>}
+	 * @param array<mixed, mixed> $raw Raw settings: bg, exposure, shadow, env.
+	 * @return array{values: array<string, string|float|int>, invalid: list<string>}
 	 */
 	public static function clean( array $raw ): array {
 		$values  = array();
@@ -44,6 +44,15 @@ final class Appearance {
 				$invalid[] = $key;
 			} elseif ( $number !== $default ) {
 				$values[ $key ] = $number;
+			}
+		}
+
+		if ( isset( $raw['env'] ) && '' !== $raw['env'] ) {
+			$env = self::environment( $raw['env'] );
+			if ( null === $env ) {
+				$invalid[] = 'env';
+			} elseif ( $env > 0 ) {
+				$values['env'] = $env;
 			}
 		}
 
@@ -93,6 +102,12 @@ final class Appearance {
 		if ( isset( $values['shadow'] ) && is_numeric( $values['shadow'] ) ) {
 			$attributes['shadow-intensity'] = (string) ( 0 + $values['shadow'] );
 		}
+		// An image that is gone or no longer allowed is ignored, so F4's neutral lighting stays.
+		$env = isset( $values['env'] ) ? self::environment( $values['env'] ) : null;
+		$url = $env ? wp_get_attachment_url( $env ) : false;
+		if ( $url ) {
+			$attributes['environment-image'] = $url;
+		}
 		return $attributes;
 	}
 
@@ -104,6 +119,24 @@ final class Appearance {
 	public static function style( array $values ): string {
 		$bg = isset( $values['bg'] ) ? self::colour( $values['bg'] ) : null;
 		return null === $bg || 'transparent' === $bg ? '' : 'background-color:' . self::long( $bg );
+	}
+
+	/**
+	 * An attachment ID of a JPEG, PNG or WebP image; 0 for "not set"; null for anything else.
+	 * HDR and EXR are not allowed: no new upload type is added.
+	 *
+	 * @param mixed $value Raw value.
+	 */
+	private static function environment( $value ): ?int {
+		if ( ! is_int( $value ) && ! ( is_string( $value ) && ctype_digit( $value ) ) ) {
+			return null;
+		}
+		$id = (int) $value;
+		if ( 0 === $id ) {
+			return 0;
+		}
+		$allowed = array( 'image/jpeg', 'image/png', 'image/webp' );
+		return $id > 0 && wp_attachment_is_image( $id ) && in_array( get_post_mime_type( $id ), $allowed, true ) ? $id : null;
 	}
 
 	/**

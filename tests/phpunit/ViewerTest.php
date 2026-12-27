@@ -73,6 +73,28 @@ class ViewerTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_the_environment_image_is_its_url_and_without_it_the_output_is_v01s() {
+		$env   = self::factory()->attachment->create_object(
+			array(
+				'file'           => 'env.jpg',
+				'post_mime_type' => 'image/jpeg',
+			)
+		);
+		$model = $this->model();
+		$read  = static function ( string $html ): array {
+			preg_match( '/data-perf3d-attributes="([^"]*)"/', $html, $match );
+			return json_decode( html_entity_decode( $match[1] ), true );
+		};
+
+		$with = Viewer::render( $model, array( 'appearance' => array( 'env' => $env ) ) );
+		$this->assertSame( wp_get_attachment_url( $env ), $read( $with )['environment-image'] );
+		$this->assertArrayNotHasKey( 'skybox-image', $read( $with ) );
+
+		$without = Viewer::render( $model, array( 'appearance' => array() ) );
+		$this->assertSame( 'neutral', $read( $without )['environment-image'] );
+		$this->assertSame( Viewer::render( $model ), $without );
+	}
+
 	public function test_with_a_poster_prints_a_lazy_image_with_the_alt() {
 		$poster = self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/canola.jpg' );
 

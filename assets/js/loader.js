@@ -77,6 +77,22 @@
 		}
 	}
 
+	// The library raises no `error` event for an environment image it can't load: the failure is an unhandled
+	// rejection, and it drops its lighting. So the image is tried first, and the viewer gets it only when it
+	// loads; otherwise F4's `neutral` stays and the page works (SPEC F9 Error, Must never 5).
+	function applyEnvironmentImage( viewer ) {
+		var url = viewer.getAttribute( 'environment-image' );
+		if ( ! url || url === 'neutral' ) {
+			return;
+		}
+		viewer.setAttribute( 'environment-image', 'neutral' );
+		var probe = new window.Image();
+		probe.onload = function () {
+			viewer.setAttribute( 'environment-image', url );
+		};
+		probe.src = url;
+	}
+
 	function fail( container ) {
 		var viewer = container.querySelector( 'model-viewer' );
 		if ( viewer ) {
@@ -108,6 +124,7 @@
 			}
 			viewer.setAttribute( name, attrs[ name ] === true ? '' : String( attrs[ name ] ) );
 		} );
+		applyEnvironmentImage( viewer );
 		viewer.className = 'perf3d-viewer__model';
 		// A drag on the model turns it; it shouldn't also swipe a slider the viewer sits in (the product gallery).
 		viewer.addEventListener( 'touchstart', function ( event ) {

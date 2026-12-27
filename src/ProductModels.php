@@ -13,7 +13,7 @@ namespace Performant\ThreeDViewer;
  *
  * Works on any post ID, so it needs no WooCommerce.
  *
- * @phpstan-type Model array{id: int, poster: int, after: int, bg?: string, exposure?: float, shadow?: float}
+ * @phpstan-type Model array{id: int, poster: int, after: int, bg?: string, exposure?: float, shadow?: float, env?: int}
  * @phpstan-type Slide array{type: string, id: int, poster?: int, appearance?: array<string, string|float>}
  */
 final class ProductModels {
@@ -131,10 +131,10 @@ final class ProductModels {
 	}
 
 	/**
-	 * The entry's appearance settings (bg, exposure, shadow), if it has any.
+	 * The entry's appearance settings (bg, exposure, shadow, env), if it has any.
 	 *
 	 * @param array<mixed, mixed> $model An entry from get().
-	 * @return array<string, string|float>
+	 * @return array<string, string|float|int>
 	 */
 	public static function appearance( array $model ): array {
 		return Appearance::clean( $model )['values'];
@@ -173,6 +173,9 @@ final class ProductModels {
 			}
 			if ( isset( $look['shadow'] ) ) {
 				$model['shadow'] = (float) $look['shadow'];
+			}
+			if ( isset( $look['env'] ) ) {
+				$model['env'] = (int) $look['env'];
 			}
 			$models[] = $model;
 		}
