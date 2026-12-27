@@ -79,6 +79,10 @@ There is nothing else to set up.
 
 == Frequently Asked Questions ==
 
+= The screenshot says "Could not save the screenshot." =
+
+The browser refused to make or save the image, often an old browser or a phone that blocks downloads. Press the button again, or try another browser. Nothing is sent anywhere; the file is made on your own device.
+
 = Do I need WooCommerce? =
 
 WooCommerce is needed for the product gallery and the 3D models box; the shortcode works on any WordPress site.
@@ -167,6 +171,7 @@ Deleting the plugin removes which models are shown on which products and the GLB
 
 = 0.1.0 =
 * In development.
+* New: a "Screenshot" button saves the current view as a PNG in the visitor's browser; "Show the screenshot button" in "Look" in the "3D models" box turns it off for a model.
 * New: a size for each model (Default, a height or a ratio) in "Look" in the "3D models" box, used by the shortcode and the block and never in the gallery.
 * New: an environment image for each model, chosen in "Look" in the "3D models" box, with a notice when the image has gone missing.
 * New: the shortcode and the block take a background colour, exposure and shadow (`bg`, `exposure`, `shadow`) that win over the values saved for the model.

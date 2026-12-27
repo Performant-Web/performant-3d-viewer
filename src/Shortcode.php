@@ -53,6 +53,7 @@ final class Shortcode {
 			'poster'     => absint( $atts['poster'] ),
 			'class'      => (string) $atts['class'],
 			'appearance' => self::look( $model_id, $atts ),
+			'screenshot' => self::screenshot( $model_id ),
 		);
 		if ( '' !== $atts['alt'] ) {
 			$args['alt'] = (string) $atts['alt'];
@@ -92,6 +93,23 @@ final class Shortcode {
 	}
 
 	/**
+	 * Whether the "Screenshot" button shows for a chosen model: on, unless the product page's box turned it off.
+	 *
+	 * @param int $model_id The model's attachment ID.
+	 */
+	public static function screenshot( int $model_id ): bool {
+		$product_id = (int) get_the_ID();
+		if ( $product_id > 0 && is_singular( 'product' ) && 'product' === get_post_type( $product_id ) ) {
+			foreach ( ProductModels::get( $product_id ) as $model ) {
+				if ( $model['id'] === $model_id ) {
+					return ProductModels::shows_screenshot( $model );
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * One viewer per model of the current product, in the box's order, each with its own poster and its
 	 * title as alt. '' anywhere but a single product page whose product has models (SPEC §5.1).
 	 * The block with no model chosen prints the same (#83).
@@ -113,6 +131,7 @@ final class Shortcode {
 					'poster'     => $model['poster'],
 					'class'      => $css_class,
 					'appearance' => ProductModels::appearance( $model ),
+					'screenshot' => ProductModels::shows_screenshot( $model ),
 				)
 			);
 		}

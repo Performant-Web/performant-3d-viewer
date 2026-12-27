@@ -95,6 +95,7 @@ final class LookFields {
 		}
 		self::size( $field, $model, $invalid );
 		self::environment( $field, $env );
+		self::screenshot( $field, $model );
 		echo '<span class="perf3d-model__invalid" aria-live="polite">';
 		foreach ( $invalid as $key ) {
 			/* translators: %s: the name of a field, e.g. Exposure. */
@@ -138,6 +139,19 @@ final class LookFields {
 		echo '<input type="number" class="perf3d-model__field perf3d-model__height" data-field="height" min="100" max="2000" step="1" name="' . esc_attr( $field . '[height]' ) . '" value="' . esc_attr( $height > 0 ? (string) $height : '' ) . '"' . ( in_array( 'height', $invalid, true ) ? ' aria-invalid="true"' : '' ) . '></label>';
 		echo '<input type="hidden" class="perf3d-model__ratio" data-field="ratio" name="' . esc_attr( $field . '[ratio]' ) . '" value="' . esc_attr( $ratio ) . '">';
 		echo '<span class="description" id="' . esc_attr( $id ) . '">' . esc_html__( "Used by the shortcode and the block. In the product gallery the gallery's size is kept.", 'performant-3d-viewer' ) . '</span></p>';
+	}
+
+	/**
+	 * "Show the screenshot button" (F11): a hidden 0 before the checkbox, so an unticked box posts 0.
+	 *
+	 * @param string $field The row's field name prefix.
+	 * @param array  $model The model.
+	 * @phpstan-param Model $model
+	 */
+	private static function screenshot( string $field, array $model ): void {
+		$name = esc_attr( $field . '[screenshot]' );
+		echo '<p class="perf3d-model__screenshot-row"><input type="hidden" data-field="screenshot" name="' . $name . '" value="0">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+		echo '<label><input type="checkbox" class="perf3d-model__screenshot" data-field="screenshot" name="' . $name . '" value="1"' . checked( ProductModels::shows_screenshot( $model ), true, false ) . '> ' . esc_html__( 'Show the screenshot button', 'performant-3d-viewer' ) . '</label></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 	}
 
 	/**

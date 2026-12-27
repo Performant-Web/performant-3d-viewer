@@ -112,6 +112,7 @@
 }
 
 .perf3d-viewer__controls .perf3d-viewer__reset,
+.perf3d-viewer__controls .perf3d-viewer__screenshot,
 .perf3d-fullscreen-ready .perf3d-viewer__controls .perf3d-viewer__fullscreen:not([hidden]) {
 	display: block;
 }
@@ -119,6 +120,20 @@
 .perf3d-viewer__controls button:focus-visible {
 	outline: 2px solid currentColor;
 	outline-offset: 2px;
+}
+
+/* The "Could not save the screenshot." line beside the button; empty it takes no room. */
+.perf3d-viewer__screenshot-status {
+	align-self: center;
+	padding: 0.2em 0.6em;
+	border-radius: 1em;
+	background: #fff;
+	color: #1e1e1e;
+	font-size: 0.875em;
+}
+
+.perf3d-viewer__screenshot-status:empty {
+	display: none;
 }
 
 /* Full screen through the Fullscreen API: the browser sizes the box; drop the square shape. */
@@ -168,7 +183,9 @@ html.perf3d-overlay-open {
 }
 
 .perf3d-viewer.is-failed .perf3d-viewer__reset,
+.perf3d-viewer.is-failed .perf3d-viewer__screenshot,
 .perf3d-viewer--elsewhere > .perf3d-viewer__controls > .perf3d-viewer__reset,
+.perf3d-viewer--elsewhere > .perf3d-viewer__controls > .perf3d-viewer__screenshot,
 .perf3d-viewer__stage .perf3d-viewer__fullscreen {
 	display: none !important;
 }

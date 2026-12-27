@@ -13,8 +13,8 @@ namespace Performant\ThreeDViewer;
  *
  * Works on any post ID, so it needs no WooCommerce.
  *
- * @phpstan-type Model array{id: int, poster: int, after: int, bg?: string, exposure?: float, shadow?: float, env?: int, height?: int, ratio?: string}
- * @phpstan-type Slide array{type: string, id: int, poster?: int, appearance?: array<string, string|float|int>}
+ * @phpstan-type Model array{id: int, poster: int, after: int, bg?: string, exposure?: float, shadow?: float, env?: int, height?: int, ratio?: string, screenshot?: false}
+ * @phpstan-type Slide array{type: string, id: int, poster?: int, appearance?: array<string, string|float|int>, screenshot?: false}
  */
 final class ProductModels {
 
@@ -126,6 +126,9 @@ final class ProductModels {
 			if ( array() !== $look ) {
 				$slide['appearance'] = $look;
 			}
+			if ( ! self::shows_screenshot( $model ) ) {
+				$slide['screenshot'] = false;
+			}
 			$at[ min( max( 0, (int) $model['after'] ), $count ) ][] = $slide;
 		}
 
@@ -150,6 +153,15 @@ final class ProductModels {
 	 */
 	public static function appearance( array $model ): array {
 		return Appearance::clean( $model )['values'];
+	}
+
+	/**
+	 * Whether the entry shows the "Screenshot" button (on unless stored false).
+	 *
+	 * @param array<mixed, mixed> $model An entry from get().
+	 */
+	public static function shows_screenshot( array $model ): bool {
+		return false !== ( $model['screenshot'] ?? true );
 	}
 
 	/**
@@ -196,6 +208,10 @@ final class ProductModels {
 				$model['env'] = (int) $look['env'];
 			} elseif ( $keep_gone_env && isset( $entry['env'] ) && is_int( $entry['env'] ) && $entry['env'] > 0 ) {
 				$model['env'] = $entry['env'];
+			}
+			// Stored only when turned off; absent means on, so an entry saved by v0.1 keeps its shape (F11).
+			if ( isset( $entry['screenshot'] ) && ( false === $entry['screenshot'] || 0 === $entry['screenshot'] || '0' === $entry['screenshot'] ) ) {
+				$model['screenshot'] = false;
 			}
 			$models[] = $model;
 		}
