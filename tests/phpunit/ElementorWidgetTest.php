@@ -70,7 +70,7 @@ class ElementorWidgetTest extends WP_UnitTestCase {
 		$this->assertSame( 'perf3d-viewer', $manager->widgets[0]->get_name() );
 		$this->assertSame( 'Performant 3D Viewer', $manager->widgets[0]->get_title() );
 		$this->assertSame( array( 'general' ), $manager->widgets[0]->get_categories() );
-		$this->assertSame( array( 'model', 'poster', 'alt' ), array_keys( $manager->widgets[0]->controls ) );
+		$this->assertSame( array( 'model', 'poster', 'alt', 'bg', 'exposure', 'shadow', 'env', 'size', 'height', 'screenshot' ), array_keys( $manager->widgets[0]->controls ) );
 	}
 
 	public function test_a_model_prints_what_the_shortcode_prints() {
@@ -155,6 +155,83 @@ class ElementorWidgetTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<img', $html );
 		$this->assertStringNotContainsString( 'model-viewer', $html );
 		$this->assertFalse( wp_script_is( Viewer::SCRIPT, 'enqueued' ) );
+	}
+
+	/**
+	 * Widget settings and the shortcode attributes that must print the same.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: array<string, string>}>
+	 */
+	public static function shortcode_looks(): array {
+		return array(
+			'bg'       => array( array( 'bg' => '#ff0000' ), array( 'bg' => '#ff0000' ) ),
+			'exposure' => array( array( 'exposure' => 1.5 ), array( 'exposure' => '1.5' ) ),
+			'shadow'   => array( array( 'shadow' => 1 ), array( 'shadow' => '1' ) ),
+		);
+	}
+
+	/**
+	 * The three settings the shortcode also has.
+	 *
+	 * @dataProvider shortcode_looks
+	 * @param array<string, mixed>  $settings Widget settings.
+	 * @param array<string, string> $atts     The same as shortcode attributes.
+	 */
+	public function test_bg_exposure_and_shadow_print_what_the_shortcode_prints( array $settings, array $atts ) {
+		$model = $this->model();
+		$html  = $this->render( array_merge( array( 'model' => array( 'id' => $model ) ), $settings ) );
+		$this->assertNotSame( '', $html );
+		$this->assertSame( Shortcode::render( array_merge( array( 'id' => $model ), $atts ) ), $html );
+	}
+
+	public function test_height_ratio_environment_and_screenshot_off_match_viewer_render() {
+		$model = $this->model();
+		$env   = self::factory()->attachment->create_object(
+			array(
+				'file'           => 'env.jpg',
+				'post_mime_type' => 'image/jpeg',
+			)
+		);
+		$cases = array(
+			array(
+				array(
+					'size'   => 'height',
+					'height' => 500,
+				),
+				array( 'appearance' => array( 'height' => 500 ) ),
+			),
+			array( array( 'size' => '16:9' ), array( 'appearance' => array( 'ratio' => '16:9' ) ) ),
+			array( array( 'env' => array( 'id' => $env ) ), array( 'appearance' => array( 'env' => $env ) ) ),
+			array( array( 'screenshot' => '' ), array( 'screenshot' => false ) ),
+		);
+		foreach ( $cases as list( $settings, $args ) ) {
+			$html = $this->render( array_merge( array( 'model' => array( 'id' => $model ) ), $settings ) );
+			$this->assertSame( Viewer::render( $model, array_merge( array( 'poster' => 0 ), $args ) ), $html );
+		}
+	}
+
+	public function test_an_rgba_colour_is_ignored() {
+		$model = $this->model();
+		$this->assertSame(
+			Shortcode::render( array( 'id' => $model ) ),
+			$this->render(
+				array(
+					'model' => array( 'id' => $model ),
+					'bg'    => 'rgba(255,0,0,0.5)',
+				)
+			)
+		);
+	}
+
+	public function test_overrides_with_no_model_change_nothing() {
+		$this->go_to( home_url( '/' ) );
+		$html = $this->render(
+			array(
+				'bg'   => '#ff0000',
+				'size' => '4:3',
+			)
+		);
+		$this->assertSame( '', $html );
 	}
 
 	public function test_versions_below_the_minimum_are_not_supported() {

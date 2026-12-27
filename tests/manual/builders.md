@@ -51,7 +51,8 @@ Run steps 1 to 7 for each builder. Record each step as pass, fail (with what you
 ### 3b. Elementor widget (SPEC §12 F12; Elementor only)
 
 - **Do:** In Elementor's editor, add the "Performant 3D Viewer" widget (General) to a page. Without a model it says "Choose a 3D model". Choose the GLB, a poster and alt text, update, and view the page logged out. Then put the widget with no model in a single-product template (Pro) and view a product with models, and one without.
-- **Expect:** The editor shows the poster only, with no console errors. The page shows the viewer as in step 3. On the product, the product's models show, and nothing shows for a product without models. A page without the widget has no `/performant-3d-viewer/` in its source.
+- **Also:** In the Style tab's "Look" section, set a background colour (a solid one) and update the page.
+- **Expect:** The editor shows the poster only, with no console errors. The page shows the viewer as in step 3, with the background colour you set behind the model. On the product, the product's models show, and nothing shows for a product without models. A page without the widget has no `/performant-3d-viewer/` in its source.
 
 ### 4. Full screen (SPEC §6 F3; run once #15 is merged)
 
