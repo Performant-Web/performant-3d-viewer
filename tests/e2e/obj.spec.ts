@@ -1,5 +1,5 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { testsCli } from './utils/debug-log';
+import { clearDebugLog, ourLogLines, readDebugLog, testsCli } from './utils/debug-log';
 import { press } from './utils/press';
 
 // An OBJ in a product's gallery (#211, SPEC §12 F7): ObjAttachments made the GLB at upload, the poster slide
@@ -20,12 +20,14 @@ test.describe( 'OBJ', () => {
 	test.use( { storageState: { cookies: [], origins: [] } } );
 
 	test.beforeAll( () => {
+		clearDebugLog();
 		const out = fixture( 'setup' );
 		ids = JSON.parse( out.slice( out.indexOf( '{' ) ) );
 	} );
 
 	test.afterAll( () => {
 		fixture( 'teardown' );
+		expect( ourLogLines( readDebugLog() ) ).toEqual( [] );
 	} );
 
 	for ( const [ key, glb ] of [ [ 'textured', 'checker' ], [ 'nomtl', 'nomtl' ] ] as const ) {
