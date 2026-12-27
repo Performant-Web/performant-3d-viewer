@@ -7,11 +7,8 @@
 
 namespace Performant\ThreeDViewer\Admin;
 
-use Performant\ThreeDViewer\Appearance;
 use Performant\ThreeDViewer\Formats;
-use Performant\ThreeDViewer\ObjAttachments;
 use Performant\ThreeDViewer\ProductModels;
-use Performant\ThreeDViewer\StlAttachments;
 use WP_Post;
 
 /**
@@ -39,13 +36,6 @@ final class ProductPanel {
 	 * The query argument that carries the invalid fields to the screen after a save, as `<attachment id>:<field>,…`.
 	 */
 	public const ARG_INVALID = 'perf3d_invalid';
-
-	/**
-	 * Invalid fields found by the save in this request, as `<attachment id>:<field>`.
-	 *
-	 * @var list<string>
-	 */
-	private static array $invalid = array();
 
 	/**
 	 * Hook into the admin. Plugin::boot() calls this only when is_admin().
@@ -78,11 +68,11 @@ final class ProductPanel {
 	 * @param WP_Post $post The product.
 	 */
 	public static function render( WP_Post $post ): void {
-		$models = ProductModels::get( $post->ID );
+		$models = ProductModels::get_for_editing( $post->ID );
 		$images = self::image_count( $post->ID );
 		$max    = ProductModels::max( $post->ID );
 
-		$invalid = self::invalid_from_query();
+		$invalid = LookFields::invalid_from_query();
 
 		echo '<div class="perf3d-panel" data-max="' . esc_attr( (string) $max ) . '" data-images="' . esc_attr( (string) $images ) . '">';
 		echo '<input type="hidden" name="' . esc_attr( self::FIELD_PRESENT ) . '" value="1">';
@@ -121,7 +111,7 @@ final class ProductPanel {
 	 * @param int $product_id Product ID.
 	 */
 	public static function save( int $product_id ): void {
-		self::$invalid = array();
+		LookFields::reset_invalid();
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verified woocommerce_meta_nonce before woocommerce_process_product_meta.
 		if ( ! isset( $_POST[ self::FIELD_PRESENT ] ) || ! current_user_can( 'edit_post', $product_id ) ) {
 			return;
@@ -131,44 +121,16 @@ final class ProductPanel {
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		$posted = is_array( $posted ) ? $posted : array();
 
-		self::$invalid = self::invalid_fields( $posted, ProductModels::set( $product_id, $posted ) );
+		LookFields::remember_invalid( $posted, ProductModels::set( $product_id, $posted ) );
 	}
 
 	/**
-	 * The fields of the models the save kept that it did not keep, as `<attachment id>:<field>`. Keyed by
-	 * attachment, not by position, so a row ProductModels::set() dropped never moves its message to another model.
-	 *
-	 * @param array $posted The posted rows.
-	 * @param array $saved  The models the save kept.
-	 * @phpstan-param array<mixed> $posted
-	 * @phpstan-param list<Model> $saved
-	 * @return list<string>
-	 */
-	private static function invalid_fields( array $posted, array $saved ): array {
-		$kept = array_column( $saved, 'id' );
-		$out  = array();
-		foreach ( $posted as $entry ) {
-			if ( ! is_array( $entry ) ) {
-				continue;
-			}
-			$id = absint( $entry['id'] ?? 0 );
-			if ( ! in_array( $id, $kept, true ) ) {
-				continue;
-			}
-			foreach ( Appearance::clean( $entry )['invalid'] as $field ) {
-				$out[] = $id . ':' . $field;
-			}
-		}
-		return $out;
-	}
-
-	/**
-	 * Tell the screen after a save which fields were not saved. Nothing is stored: the redirect carries it.
+	 * Tell the screen after a save which fields were not saved.
 	 *
 	 * @param string $location The URL WordPress redirects to.
 	 */
 	public static function add_invalid_to_redirect( string $location ): string {
-		return array() === self::$invalid ? $location : add_query_arg( self::ARG_INVALID, implode( ',', self::$invalid ), $location );
+		return LookFields::add_invalid_to_redirect( $location );
 	}
 
 	/**
@@ -180,7 +142,7 @@ final class ProductPanel {
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- convert_posted() checked the nonce.
 		$id = isset( $_POST['attachment'] ) ? absint( $_POST['attachment'] ) : 0;
-		wp_send_json_success( array( 'error' => self::convert_status( $id )['error'] ) );
+		wp_send_json_success( array( 'error' => ConvertStatus::of( $id )['error'] ) );
 	}
 
 	/**
@@ -241,6 +203,8 @@ final class ProductPanel {
 			'converting'    => __( 'Preparing the 3D view…', 'performant-3d-viewer' ),
 			'converted'     => __( 'Ready for the 3D view.', 'performant-3d-viewer' ),
 			'convertAgain'  => __( 'Convert again', 'performant-3d-viewer' ),
+			'envFrame'      => __( 'Choose environment image', 'performant-3d-viewer' ),
+			'envButton'     => __( 'Use as environment image', 'performant-3d-viewer' ),
 			'convertFailed' => __( 'Could not convert the file. Reload the page and try again.', 'performant-3d-viewer' ),
 		);
 		wp_add_inline_script( self::SCRIPT, 'var perf3dProductPanel = ' . wp_json_encode( $strings ) . ';', 'before' );
@@ -279,153 +243,11 @@ final class ProductPanel {
 			esc_html( $model['poster'] > 0 ? __( 'Change poster', 'performant-3d-viewer' ) : __( 'Choose poster', 'performant-3d-viewer' ) ),
 			esc_html__( 'Remove', 'performant-3d-viewer' )
 		);
-		self::convert_notice( $model['id'], $name_id );
-		self::look( $field, $model, $invalid );
+		ConvertStatus::notice( $model['id'], $name_id );
+		LookFields::render( $field, $model, $invalid );
 		echo '<input type="hidden" class="perf3d-model__id" name="' . esc_attr( $field . '[id]' ) . '" value="' . esc_attr( (string) $model['id'] ) . '">';
 		echo '<input type="hidden" class="perf3d-model__poster-id" name="' . esc_attr( $field . '[poster]' ) . '" value="' . esc_attr( (string) $model['poster'] ) . '">';
 		echo '</li>';
-	}
-
-	/**
-	 * The row's "Look" fields: background colour, exposure and shadow intensity, closed unless one was not saved.
-	 *
-	 * @param string $field   The row's field name prefix.
-	 * @param array  $model   The model.
-	 * @param array  $invalid Names of the fields the last save did not keep.
-	 * @phpstan-param Model $model
-	 * @phpstan-param list<string> $invalid
-	 */
-	private static function look( string $field, array $model, array $invalid ): void {
-		$labels = self::look_labels();
-		$inputs = array(
-			'bg'       => array( 'type' => 'text' ),
-			'exposure' => array(
-				'type'        => 'number',
-				'min'         => '0.2',
-				'max'         => '3',
-				'step'        => '0.1',
-				'placeholder' => '1',
-			),
-			'shadow'   => array(
-				'type'        => 'number',
-				'min'         => '0',
-				'max'         => '2',
-				'step'        => '0.1',
-				'placeholder' => '0',
-			),
-		);
-
-		echo '<details class="perf3d-model__look"' . ( $invalid ? ' open' : '' ) . '><summary>' . esc_html__( 'Look', 'performant-3d-viewer' ) . '</summary>';
-		echo '<fieldset><legend class="screen-reader-text">' . esc_html__( 'Look', 'performant-3d-viewer' ) . '</legend>';
-		foreach ( $inputs as $key => $attributes ) {
-			$html = '';
-			foreach ( $attributes as $name => $value ) {
-				$html .= ' ' . $name . '="' . esc_attr( $value ) . '"';
-			}
-			printf(
-				'<p><label>%1$s <input class="perf3d-model__field perf3d-model__%2$s" data-field="%2$s" name="%3$s" value="%4$s"%5$s%6$s></label>%7$s</p>',
-				esc_html( $labels[ $key ] ),
-				esc_attr( $key ),
-				esc_attr( $field . '[' . $key . ']' ),
-				esc_attr( isset( $model[ $key ] ) ? (string) $model[ $key ] : '' ),
-				$html, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built above from escaped values.
-				in_array( $key, $invalid, true ) ? ' aria-invalid="true"' : '',
-				'bg' === $key ? '<span class="description">' . esc_html__( 'Empty: transparent.', 'performant-3d-viewer' ) . '</span>' : ''
-			);
-		}
-		echo '<span class="perf3d-model__invalid" aria-live="polite">';
-		foreach ( $invalid as $key ) {
-			/* translators: %s: the name of a field, e.g. Exposure. */
-			echo esc_html( sprintf( __( 'Not saved: %s was not valid.', 'performant-3d-viewer' ), $labels[ $key ] ) ) . ' ';
-		}
-		echo '</span></fieldset></details>';
-	}
-
-	/**
-	 * The look fields' labels, by field name.
-	 *
-	 * @return array<string, string>
-	 */
-	private static function look_labels(): array {
-		return array(
-			'bg'       => __( 'Background colour', 'performant-3d-viewer' ),
-			'exposure' => __( 'Exposure', 'performant-3d-viewer' ),
-			'shadow'   => __( 'Shadow intensity', 'performant-3d-viewer' ),
-		);
-	}
-
-	/**
-	 * The fields the last save did not keep, by attachment ID, from the redirect's query argument. Only IDs that
-	 * are numbers and fields on our list are kept, so nothing from the URL is printed.
-	 *
-	 * @return array<int, list<string>>
-	 */
-	private static function invalid_from_query(): array {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: only names from our own list are used.
-		$raw = isset( $_GET[ self::ARG_INVALID ] ) && is_string( $_GET[ self::ARG_INVALID ] ) ? sanitize_text_field( wp_unslash( $_GET[ self::ARG_INVALID ] ) ) : '';
-		$out = array();
-		foreach ( explode( ',', $raw ) as $pair ) {
-			$parts = explode( ':', $pair );
-			if ( 2 === count( $parts ) && ctype_digit( $parts[0] ) && isset( self::look_labels()[ $parts[1] ] ) ) {
-				$out[ (int) $parts[0] ][] = $parts[1];
-			}
-		}
-		return $out;
-	}
-
-	/**
-	 * Under an STL's or OBJ's row: why it has no GLB (or, for an OBJ, what is shown with the default material) and "Convert again", or "Prepare for 3D view" if it was never converted.
-	 *
-	 * @param int    $id      The model's attachment ID.
-	 * @param string $name_id ID of the row's name, which describes the button.
-	 */
-	private static function convert_notice( int $id, string $name_id ): void {
-		$status = self::convert_status( $id );
-		if ( ! $status['button'] ) {
-			return;
-		}
-		printf(
-			'<span class="perf3d-model__stl"><span class="perf3d-model__error" aria-live="polite"%1$s>%2$s</span> <button type="button" class="button perf3d-model__convert" data-attachment="%3$s" aria-describedby="%4$s">%5$s</button></span>',
-			'' === $status['error'] ? ' hidden' : '',
-			esc_html( $status['error'] ),
-			esc_attr( (string) $id ),
-			esc_attr( $name_id ),
-			esc_html( $status['fresh'] ? __( 'Prepare for 3D view', 'performant-3d-viewer' ) : __( 'Convert again', 'performant-3d-viewer' ) )
-		);
-	}
-
-	/**
-	 * An STL's or OBJ's conversion status: the text to show (the error, or for an OBJ the files shown with the
-	 * default material), whether it needs the button, and whether it was never converted. Nothing for other files.
-	 *
-	 * @param int $id Attachment ID.
-	 * @return array{error: string, button: bool, fresh: bool}
-	 */
-	private static function convert_status( int $id ): array {
-		$mime = $id > 0 ? get_post_mime_type( $id ) : false;
-		$none = array(
-			'error'  => '',
-			'button' => false,
-			'fresh'  => false,
-		);
-		if ( ! in_array( $mime, array( Formats::MIME_TYPES['stl'], Formats::MIME_TYPES['obj'] ), true ) ) {
-			return $none;
-		}
-		$metadata = wp_get_attachment_metadata( $id );
-		$metadata = is_array( $metadata ) ? $metadata : array();
-		$error    = $metadata[ StlAttachments::META_ERROR ] ?? '';
-		$error    = is_string( $error ) ? $error : '';
-		$missing  = $metadata[ ObjAttachments::META_MISSING ] ?? array();
-		if ( '' === $error && is_array( $missing ) && $missing ) {
-			/* translators: %s: file names, e.g. model.mtl, wood.png. */
-			$error = sprintf( __( 'Shown with the default material: %s is not in the media library.', 'performant-3d-viewer' ), implode( ', ', array_map( 'strval', $missing ) ) );
-		}
-		$no_glb = empty( $metadata[ StlAttachments::META_GLB ] );
-		return array(
-			'error'  => $error,
-			'button' => $no_glb || '' !== $error,
-			'fresh'  => '' === $error,
-		);
 	}
 
 	/**
