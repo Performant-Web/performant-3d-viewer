@@ -130,13 +130,13 @@ final class LookFields {
 		$chosen = $height > 0 ? 'height' : $ratio;
 		$id     = 'perf3d-size-' . md5( $field );
 
-		echo '<p class="perf3d-model__size-row"><label>' . esc_html__( 'Size', 'performant-3d-viewer' ) . ' <select class="perf3d-model__size"' . ( in_array( 'ratio', $invalid, true ) ? ' aria-invalid="true"' : '' ) . '>';
+		echo '<p class="perf3d-model__size-row"><label>' . esc_html__( 'Size', 'performant-3d-viewer' ) . ' <select class="perf3d-model__size" aria-describedby="' . esc_attr( $id ) . '"' . ( in_array( 'ratio', $invalid, true ) ? ' aria-invalid="true"' : '' ) . '>';
 		foreach ( $choices as $value => $label ) {
 			echo '<option value="' . esc_attr( (string) $value ) . '"' . selected( $chosen, (string) $value, false ) . '>' . esc_html( $label ) . '</option>';
 		}
 		echo '</select></label> ';
 		echo '<label class="perf3d-model__height-label"' . ( 'height' === $chosen ? '' : ' hidden' ) . '>' . esc_html__( 'Height (px)', 'performant-3d-viewer' ) . ' ';
-		echo '<input type="number" class="perf3d-model__field perf3d-model__height" data-field="height" min="100" max="2000" step="1" name="' . esc_attr( $field . '[height]' ) . '" value="' . esc_attr( $height > 0 ? (string) $height : '' ) . '"' . ( in_array( 'height', $invalid, true ) ? ' aria-invalid="true"' : '' ) . '></label>';
+		echo '<input type="number" class="perf3d-model__field perf3d-model__height" data-field="height" min="100" max="2000" step="1" name="' . esc_attr( $field . '[height]' ) . '" value="' . esc_attr( $height > 0 ? (string) $height : '' ) . '" aria-describedby="' . esc_attr( $id ) . '"' . ( in_array( 'height', $invalid, true ) ? ' aria-invalid="true"' : '' ) . '></label>';
 		echo '<input type="hidden" class="perf3d-model__ratio" data-field="ratio" name="' . esc_attr( $field . '[ratio]' ) . '" value="' . esc_attr( $ratio ) . '">';
 		echo '<span class="description" id="' . esc_attr( $id ) . '">' . esc_html__( "Used by the shortcode and the block. In the product gallery the gallery's size is kept.", 'performant-3d-viewer' ) . '</span></p>';
 	}
