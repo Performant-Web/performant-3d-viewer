@@ -180,4 +180,26 @@ class ObjToGlbTest extends WP_UnitTestCase {
 		$this->assertSame( ObjToGlb::NO_FACES, ObjToGlb::convert( $empty, $glb, array(), 12 ) );
 		$this->assertSame( ObjToGlb::UNREADABLE, ObjToGlb::convert( $this->dir . '/missing.obj', $glb, array(), 12 ) );
 	}
+
+	/**
+	 * SHA-256 of each case's GLB, recorded from main before the split (#221). The split must not change a byte.
+	 */
+	const GLB_HASHES = array(
+		'cube'      => 'c526f340fdeb0b0a00d5a6b9447959998facb3448b7e2c08199f133df9837fc8',
+		'groups'    => 'bcd1dcc7bccd7abd98712a4d8a6c45e76884cddde4ed53880c01632bb805ae5f',
+		'png'       => 'af35c5779c65bc600ba222daad88e9aba56a106e918d03bbe104c0d30fde56b1',
+		'jpeg'      => 'a14a0eab411a1bec9850d4878b6715a7359a278164d629ee715f0abf346fc917',
+		'webp'      => 'e0b2acfad6783ef6aff714de234c0d19b07ca39dce3d542e8c4eab2603300955',
+		'opacity'   => '98c35d452b4792f79c9b0d56b8a45aed6c20c0724ef64629f61a822edd66e843',
+		'normals'   => '3eb6d28bd864bbe73f7bddcb0570cfda68b42370ffcefab3f4955c50e648321b',
+		'no_normal' => '5756abec30ed9f7e24441d1a90b3d05d902e8f6c577b94aca6270f0944307a61',
+	);
+
+	public function test_every_fixture_converts_to_the_same_bytes_as_before_the_split() {
+		foreach ( ObjFixtures::conversions( $this->dir ) as $name => $case ) {
+			$glb = $this->dir . '/' . $name . '.glb';
+			$this->assertSame( '', ObjToGlb::convert( $case['obj'], $glb, $case['materials'], 1000 ), $name );
+			$this->assertSame( self::GLB_HASHES[ $name ], hash_file( 'sha256', $glb ), $name );
+		}
+	}
 }

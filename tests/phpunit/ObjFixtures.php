@@ -67,4 +67,92 @@ final class ObjFixtures {
 		$bytes = 'png' === $kind ? "\x89PNG\r\n\x1a\n" . 'fake-png-data' : "\xff\xd8\xff\xe0" . 'fake-jpeg-data!';
 		return self::write( $dir, 'tex.' . $kind, $bytes );
 	}
+
+	/**
+	 * One resolved material as ObjToGlb::convert() takes it.
+	 *
+	 * @param array $over Fields to change.
+	 * @return array
+	 */
+	public static function material( array $over = array() ) {
+		return $over + array(
+			'kd'           => null,
+			'opacity'      => 1.0,
+			'texture'      => '',
+			'texture_mime' => '',
+		);
+	}
+
+	/**
+	 * Every OBJ shape the converter handles, written into $dir, for the output regression test.
+	 *
+	 * @param string $dir Folder.
+	 * @return array<string, array{obj: string, materials: array}> Keyed by case name.
+	 */
+	public static function conversions( $dir ) {
+		$tri = "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nusemtl t\nf 1/1 2/2 3/3\n";
+		$png = self::image( $dir, 'png' );
+		$jpg = self::image( $dir, 'jpg' );
+		$web = self::write( $dir, 'tex.webp', 'RIFFxxxxWEBP' );
+		return array(
+			'cube'      => array(
+				'obj'       => self::write( $dir, 'cube.obj', self::cube() ),
+				'materials' => array(),
+			),
+			'groups'    => array(
+				'obj'       => self::write( $dir, 'groups.obj', self::cube() . "usemtl red\nf 1 2 3\nusemtl blue\nf 1 3 4\nusemtl none\nf 1 4 5\n" ),
+				'materials' => array(
+					'blue' => self::material( array( 'kd' => array( 0, 0, 1 ) ) ),
+					'red'  => self::material( array( 'kd' => array( 1, 0, 0 ) ) ),
+				),
+			),
+			'png'       => array(
+				'obj'       => self::write( $dir, 'png.obj', $tri ),
+				'materials' => array(
+					't' => self::material(
+						array(
+							'texture'      => $png,
+							'texture_mime' => 'image/png',
+						)
+					),
+				),
+			),
+			'jpeg'      => array(
+				'obj'       => self::write( $dir, 'jpeg.obj', $tri ),
+				'materials' => array(
+					't' => self::material(
+						array(
+							'kd'           => array( 0.2, 0.4, 0.6 ),
+							'texture'      => $jpg,
+							'texture_mime' => 'image/jpeg',
+						)
+					),
+				),
+			),
+			'webp'      => array(
+				'obj'       => self::write( $dir, 'webp.obj', $tri ),
+				'materials' => array(
+					't' => self::material(
+						array(
+							'kd'           => array( 0, 1, 0 ),
+							'texture'      => $web,
+							'texture_mime' => 'image/webp',
+						)
+					),
+				),
+			),
+			'opacity'   => array(
+				'obj'       => self::write( $dir, 'opacity.obj', self::cube() . "usemtl g\nf 1 2 3\n" ),
+				'materials' => array( 'g' => self::material( array( 'opacity' => 0.5 ) ) ),
+			),
+			'normals'   => array(
+				'obj'       => self::write( $dir, 'normals.obj', self::square( "usemtl s\nf 1/1/1 2/2/1 3/3/1\nf 1//1 3//1 4//1\n" ) ),
+				'materials' => array( 's' => self::material( array( 'kd' => array( 0.5, 0.5, 0.5 ) ) ) ),
+			),
+			'no_normal' => array(
+				'obj'       => self::write( $dir, 'no_normal.obj', "v 0 0 0\nv 3 0 0\nv 0 3 0\nf 1 2 3\n" ),
+				'materials' => array(),
+			),
+		);
+	}
 }
