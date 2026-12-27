@@ -45,6 +45,10 @@ The "3D Viewer" block does the same in the block editor and in block themes: cho
 
 In a block theme's Single Product template (Appearance → Editor → Templates → Single Product), leave the block without a model: each product page then shows that product's models from its "3D models" box.
 
+= Elementor =
+
+With Elementor 3.5 or newer, the "Performant 3D Viewer" widget (General) has a 3D model, a poster image and alt text. It shows what the shortcode shows, and loads nothing on pages without a model. Left without a model on a product page, it shows that product's models. The editor shows a poster in its place, not the 3D view.
+
 = Showing a model outside the product gallery =
 
 If your theme or page builder doesn't show the product gallery, add a model where you want it with either:
@@ -171,6 +175,7 @@ Deleting the plugin removes which models are shown on which products and the GLB
 
 = 0.1.0 =
 * In development.
+* New: a "Performant 3D Viewer" Elementor widget with a model, poster and alt text, registered only when Elementor 3.5 or newer is active.
 * New: a "Screenshot" button saves the current view as a PNG in the visitor's browser; "Show the screenshot button" in "Look" in the "3D models" box turns it off for a model.
 * New: a size for each model (Default, a height or a ratio) in "Look" in the "3D models" box, used by the shortcode and the block and never in the gallery.
 * New: an environment image for each model, chosen in "Look" in the "3D models" box, with a notice when the image has gone missing.

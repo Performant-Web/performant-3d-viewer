@@ -48,6 +48,11 @@ Run steps 1 to 7 for each builder. Record each step as pass, fail (with what you
 - **Do:** On a page built with the builder, add the builder's shortcode element (Oxygen "Shortcode", Elementor "Shortcode" widget) with `[performant_3d_viewer id=<model ID> poster=<image ID> alt="<description>"]`. You'll find the IDs in the media library's attachment URLs. View the page logged out.
 - **Expect:** The poster and a "View in 3D" button show. Until you press it, the Network tab has no `model-viewer.min.js` and no `.glb`. When you press it, the model loads in place. Dragging rotates it, and the mouse wheel (or a pinch) zooms. The Console has no errors from URLs containing `/performant-3d-viewer/`.
 
+### 3b. Elementor widget (SPEC §12 F12; Elementor only)
+
+- **Do:** In Elementor's editor, add the "Performant 3D Viewer" widget (General) to a page. Without a model it says "Choose a 3D model". Choose the GLB, a poster and alt text, update, and view the page logged out. Then put the widget with no model in a single-product template (Pro) and view a product with models, and one without.
+- **Expect:** The editor shows the poster only, with no console errors. The page shows the viewer as in step 3. On the product, the product's models show, and nothing shows for a product without models. A page without the widget has no `/performant-3d-viewer/` in its source.
+
 ### 4. Full screen (SPEC §6 F3; run once #15 is merged)
 
 - **Do:** On the page from step 3 and on the product from step 2, load the model, then enter and leave full screen. Repeat on a phone, using iPhone Safari if you have one.

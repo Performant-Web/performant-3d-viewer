@@ -143,4 +143,18 @@ class SiteHealthTest extends WP_UnitTestCase {
 		remove_filter( 'debug_information', array( SiteHealth::class, 'add_section' ) );
 		$this->assertSame( $before, $wpdb->num_queries, 'Registering the filter runs no query.' );
 	}
+
+	public function test_without_elementor_there_is_no_elementor_line() {
+		// Runs before the test below defines the constant (it cannot be undefined).
+		$this->assertFalse( defined( 'ELEMENTOR_VERSION' ) );
+		$this->assertArrayNotHasKey( 'elementor', $this->fields() );
+	}
+
+	public function test_an_elementor_below_the_minimum_says_not_available() {
+		define( 'ELEMENTOR_VERSION', '3.0.0' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Elementor's own constant.
+		$fields = $this->fields();
+		$this->assertSame( 'Elementor widget', $fields['elementor']['label'] );
+		$this->assertSame( 'Not available', $fields['elementor']['value'] );
+		$this->assertSame( 'unavailable', $fields['elementor']['debug'] );
+	}
 }
