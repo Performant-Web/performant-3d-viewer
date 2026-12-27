@@ -7,6 +7,7 @@
 
 namespace Performant\ThreeDViewer\Admin;
 
+use Performant\ThreeDViewer\Elementor\Registrar;
 use Performant\ThreeDViewer\Formats;
 use Performant\ThreeDViewer\ProductModels;
 use Performant\ThreeDViewer\Uploads;
@@ -55,7 +56,7 @@ final class SiteHealth {
 		$hpos        = class_exists( \Automattic\WooCommerce\Utilities\OrderUtil::class )
 			&& \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
 
-		return array(
+		$fields = array(
 			'version'      => self::field( __( 'Plugin version', 'performant-3d-viewer' ), PERF3D_VERSION ),
 			'model_viewer' => self::field( __( 'Bundled model-viewer version', 'performant-3d-viewer' ), self::model_viewer_version() ),
 			'site'         => self::field( __( 'Site', 'performant-3d-viewer' ), self::home_origin() ),
@@ -66,6 +67,17 @@ final class SiteHealth {
 			),
 			'hpos'         => self::yes_no( __( 'HPOS (order tables) on', 'performant-3d-viewer' ), $hpos ),
 		);
+
+		// Only where Elementor is installed (SPEC F12): too old a version never gets the widget.
+		if ( defined( 'ELEMENTOR_VERSION' ) ) {
+			$ok                  = Registrar::is_supported_version( (string) ELEMENTOR_VERSION );
+			$fields['elementor'] = self::field(
+				__( 'Elementor widget', 'performant-3d-viewer' ),
+				$ok ? __( 'Available', 'performant-3d-viewer' ) : __( 'Not available', 'performant-3d-viewer' ),
+				$ok ? 'available' : 'unavailable'
+			);
+		}
+		return $fields;
 	}
 
 	/**

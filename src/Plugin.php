@@ -35,6 +35,8 @@ final class Plugin {
 		add_action( 'init', array( Block::class, 'register' ) );
 		// Fires inside WooCommerce::init() on init, after this boot on plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
+		// After Elementor's own plugins_loaded, so `elementor/loaded` has fired (SPEC F12). No Elementor, no Elementor code.
+		add_action( 'plugins_loaded', array( Elementor\Registrar::class, 'hook' ), 20 );
 		// Copy diagnostics (CORE C8): our facts in Site Health → Info, with or without WooCommerce.
 		if ( is_admin() ) {
 			Admin\SiteHealth::register();

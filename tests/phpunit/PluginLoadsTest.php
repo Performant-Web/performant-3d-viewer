@@ -131,4 +131,13 @@ class PluginLoadsTest extends WP_UnitTestCase {
 		$this->assertFalse( has_action( 'add_meta_boxes_product', array( \Performant\ThreeDViewer\Admin\ProductPanel::class, 'add_meta_box' ) ) );
 		$this->assertNull( error_get_last() );
 	}
+
+	public function test_without_elementor_the_registrar_hooks_nothing_and_loads_no_widget() {
+		// SPEC F12: no Elementor, no Elementor code. ElementorWidgetTest may have loaded the class in this process,
+		// so the check on the class is the file's own: Registrar requires it only inside register().
+		$this->assertSame( 0, did_action( 'elementor/loaded' ) );
+		\Performant\ThreeDViewer\Elementor\Registrar::hook();
+		$this->assertFalse( has_action( 'elementor/widgets/register' ) );
+		$this->assertSame( 20, has_action( 'plugins_loaded', array( \Performant\ThreeDViewer\Elementor\Registrar::class, 'hook' ) ) );
+	}
 }
