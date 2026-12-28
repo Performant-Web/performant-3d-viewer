@@ -139,6 +139,8 @@ test.describe( 'Size set in the "3D models" box', () => {
 		} );
 		await page.goto( path( pages.product ) );
 		await page.waitForLoadState( 'load' );
+		// The theme's web fonts arrive after load and nudge the lines above the box by a fraction of a pixel.
+		await page.evaluate( () => document.fonts.ready );
 		const viewer = page.locator( '.perf3d-e2e-shortcode' ).first();
 		await viewer.scrollIntoViewIfNeeded();
 		const before = await viewer.boundingBox();
