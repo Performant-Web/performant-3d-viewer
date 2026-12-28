@@ -122,17 +122,19 @@ test.describe( 'Size set in the "3D models" box', () => {
 		// Only shifts that move the viewer box or something inside it count: the product page's own blocks
 		// (WooCommerce's tabs, below the box) settle on their own schedule and are not what this test is about.
 		await page.addInitScript( () => {
-			const w = window as unknown as { perf3dShift: number };
+			const w = window as unknown as { perf3dShift: number; perf3dLog: string[] };
 			w.perf3dShift = 0;
+			w.perf3dLog = [];
 			new PerformanceObserver( ( list ) => {
 				for ( const entry of list.getEntries() ) {
-					const shift = entry as unknown as { value: number; sources: Array< { node: Node | null } > };
+					const shift = entry as unknown as { value: number; startTime: number; sources: Array< { node: Node | null; previousRect: DOMRect; currentRect: DOMRect } > };
 					const ours = shift.sources.some( ( { node } ) => {
 						const element = node instanceof Element ? node : node?.parentElement;
 						return !! element?.closest( '.perf3d-e2e-shortcode' );
 					} );
 					if ( ours ) {
 						w.perf3dShift += shift.value;
+						w.perf3dLog.push( `${ Math.round( shift.startTime ) }ms ${ shift.value }: ` + shift.sources.map( ( { node, previousRect, currentRect } ) => `${ ( node as Element | null )?.nodeName }.${ ( node as Element | null )?.className } ${ JSON.stringify( previousRect ) } -> ${ JSON.stringify( currentRect ) }` ).join( ' | ' ) );
 					}
 				}
 			} ).observe( { type: 'layout-shift', buffered: true } );
@@ -152,6 +154,7 @@ test.describe( 'Size set in the "3D models" box', () => {
 		await expect.poll( () => viewer.locator( 'model-viewer' ).evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
 
 		expect( await viewer.boundingBox() ).toEqual( before );
-		expect( await shifts() ).toBe( shiftBefore );
+		const log = await page.evaluate( () => ( window as unknown as { perf3dLog: string[] } ).perf3dLog );
+		expect( await shifts(), log.join( '\n' ) ).toBe( shiftBefore );
 	} );
 } );
