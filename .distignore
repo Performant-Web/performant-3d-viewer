@@ -8,7 +8,9 @@
 .phpunit.result.cache
 .phpunit.cache
 node_modules
-vendor
+# Anchored with ./ so only the root Composer vendor/ is left out; a bare "vendor" would also
+# drop assets/vendor/model-viewer, the viewer library the plugin ships (tar matches anywhere).
+./vendor
 tests
 artifacts
 dist
