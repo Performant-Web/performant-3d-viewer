@@ -16,7 +16,8 @@ final class Registrar {
 
 	/**
 	 * The oldest Elementor with the `elementor/widgets/register` action and Widgets_Manager::register():
-	 * 3.5.0 (Elementor's developer docs, "Widgets" and the 3.5 deprecations of `widgets_registered`).
+	 * 3.5.0 (from the developer's knowledge of Elementor's API, not read from its docs in that run; the release
+	 * checklist's Elementor step in `tests/manual/builders.md` confirms it on a real site).
 	 */
 	public const MIN_VERSION = '3.5.0';
 

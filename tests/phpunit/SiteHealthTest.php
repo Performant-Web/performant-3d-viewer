@@ -144,17 +144,43 @@ class SiteHealthTest extends WP_UnitTestCase {
 		$this->assertSame( $before, $wpdb->num_queries, 'Registering the filter runs no query.' );
 	}
 
+	/**
+	 * Each test that defines ELEMENTOR_VERSION runs in its own process: a constant cannot be undefined, so it would
+	 * leak into every later test and make this one order-dependent.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
 	public function test_without_elementor_there_is_no_elementor_line() {
-		// Runs before the test below defines the constant (it cannot be undefined).
 		$this->assertFalse( defined( 'ELEMENTOR_VERSION' ) );
 		$this->assertArrayNotHasKey( 'elementor', $this->fields() );
 	}
 
+	/**
+	 * An Elementor older than 3.5.0 gets the line, marked not available. Runs in its own process (see above).
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
 	public function test_an_elementor_below_the_minimum_says_not_available() {
 		define( 'ELEMENTOR_VERSION', '3.0.0' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Elementor's own constant.
 		$fields = $this->fields();
 		$this->assertSame( 'Elementor widget', $fields['elementor']['label'] );
 		$this->assertSame( 'Not available', $fields['elementor']['value'] );
 		$this->assertSame( 'unavailable', $fields['elementor']['debug'] );
+	}
+
+	/**
+	 * Elementor 3.5.0, the minimum, gets the line marked available. Runs in its own process (see above).
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_an_elementor_at_the_minimum_says_available() {
+		define( 'ELEMENTOR_VERSION', '3.5.0' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Elementor's own constant.
+		$fields = $this->fields();
+		$this->assertSame( 'Elementor widget', $fields['elementor']['label'] );
+		$this->assertSame( 'Available', $fields['elementor']['value'] );
+		$this->assertSame( 'available', $fields['elementor']['debug'] );
 	}
 }
