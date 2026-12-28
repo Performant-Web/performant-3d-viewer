@@ -6,7 +6,7 @@
  * Requires at least: 6.8
  * Requires PHP:      8.0
  * WC requires at least: 11.2
- * WC tested up to:  11.3
+ * WC tested up to:  11.4
  * Author:            Performant
  * Author URI:        https://performantweb.com/
  * License:           GPL-2.0-or-later
