@@ -8,6 +8,7 @@
 namespace Performant\ThreeDViewer\Tests;
 
 use Performant\ThreeDViewer\Admin\SiteHealth;
+use Performant\ThreeDViewer\Formats;
 use Performant\ThreeDViewer\ProductModels;
 use WP_UnitTestCase;
 
@@ -110,6 +111,137 @@ class SiteHealthTest extends WP_UnitTestCase {
 		$fields = $this->fields();
 		$this->assertSame( '3', $fields['max_models']['value'] );
 		$this->assertSame( 'manage_options', $fields['upload_capability']['value'] );
+	}
+
+	private function attachment_for( int $product, string $file, string $mime ): int {
+		return self::factory()->attachment->create(
+			array(
+				'file'           => $file,
+				'post_mime_type' => $mime,
+				'post_parent'    => $product,
+			)
+		);
+	}
+
+	/**
+	 * Replaces the product's models with these attachments, in one call (ProductModels::set replaces them all).
+	 *
+	 * @param int   $product        Product ID.
+	 * @param array $attachment_ids Attachment IDs.
+	 */
+	private function set_models( int $product, array $attachment_ids ): void {
+		ProductModels::set(
+			$product,
+			array_map(
+				static fn( $id ) => array(
+					'id'     => $id,
+					'poster' => 0,
+					'after'  => 0,
+				),
+				$attachment_ids
+			)
+		);
+	}
+
+	/**
+	 * Counts posts with the query, in every status a store can hold (trash included), as the reference for the counts.
+	 *
+	 * @param array<string, mixed> $args WP_Query arguments.
+	 */
+	private function store_count( array $args ): int {
+		$query = array(
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'post_status'    => array( 'publish', 'future', 'draft', 'pending', 'private', 'trash', 'inherit' ),
+		);
+		return count( get_posts( array_merge( $query, $args ) ) );
+	}
+
+	/**
+	 * Products in each status with models, a product without, a page holding the meta key, and an image.
+	 */
+	private function build_mixed_store(): void {
+		$this->product_with( 'chair.glb', 'model/gltf-binary' );
+
+		$bracket = self::factory()->post->create( array( 'post_type' => 'product' ) );
+		$this->set_models(
+			$bracket,
+			array(
+				$this->attachment_for( $bracket, 'bracket.stl', 'model/stl' ),
+				$this->attachment_for( $bracket, 'bracket.obj', 'model/obj' ),
+			)
+		);
+
+		$draft = $this->product_with( 'lamp.gltf', 'model/gltf+json' );
+		wp_update_post(
+			array(
+				'ID'          => $draft,
+				'post_status' => 'draft',
+			)
+		);
+
+		$trashed = $this->product_with( 'vase.glb', 'model/gltf-binary' );
+		wp_trash_post( $trashed );
+
+		self::factory()->post->create( array( 'post_type' => 'product' ) );
+
+		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		add_post_meta(
+			$page,
+			ProductModels::META_KEY,
+			array(
+				array(
+					'id'     => 0,
+					'poster' => 0,
+					'after'  => 0,
+				),
+			)
+		);
+
+		self::factory()->attachment->create(
+			array(
+				'file'           => 'photo.jpg',
+				'post_mime_type' => 'image/jpeg',
+			)
+		);
+	}
+
+	/**
+	 * Each count on the screen and in the copied text equals a query of the store, not the SQL the count uses.
+	 */
+	public function test_counts_equal_the_store_for_a_mixed_store() {
+		$this->build_mixed_store();
+
+		$expected = array(
+			'products' => $this->store_count(
+				array(
+					'post_type'  => 'product',
+					'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- A test reference over a few posts.
+						array(
+							'key'     => ProductModels::META_KEY,
+							'compare' => 'EXISTS',
+						),
+					),
+				)
+			),
+		);
+		foreach ( Formats::MIME_TYPES as $ext => $mime ) {
+			$expected[ $ext ] = $this->store_count(
+				array(
+					'post_type'      => 'attachment',
+					'post_mime_type' => $mime,
+				)
+			);
+		}
+
+		require_once ABSPATH . 'wp-admin/includes/class-wp-debug-data.php';
+		$fields = $this->fields();
+		$text   = \WP_Debug_Data::format( SiteHealth::add_section( array() ), 'debug' );
+		foreach ( $expected as $key => $count ) {
+			$this->assertGreaterThan( 0, $count, "The store has no {$key} to compare, so the test proves nothing." );
+			$this->assertSame( (string) $count, $fields[ $key ]['value'], "{$key} on the screen differs from the store." );
+			$this->assertStringContainsString( "\n{$key}: {$count}\n", $text, "{$key} in the copied text differs from the store." );
+		}
 	}
 
 	public function test_nothing_personal_only_the_home_scheme_and_host() {
