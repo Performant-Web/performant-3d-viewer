@@ -119,16 +119,26 @@ test.describe( 'Size set in the "3D models" box', () => {
 		await page.getByRole( 'button', { name: 'Update' } ).click();
 		await expect( page.locator( '#message.updated' ).filter( { hasText: 'Product updated.' } ) ).toBeVisible();
 
+		// Only shifts that move the viewer box or something inside it count: the product page's own blocks
+		// (WooCommerce's tabs, below the box) settle on their own schedule and are not what this test is about.
 		await page.addInitScript( () => {
 			const w = window as unknown as { perf3dShift: number };
 			w.perf3dShift = 0;
 			new PerformanceObserver( ( list ) => {
 				for ( const entry of list.getEntries() ) {
-					w.perf3dShift += ( entry as unknown as { value: number } ).value;
+					const shift = entry as unknown as { value: number; sources: Array< { node: Node | null } > };
+					const ours = shift.sources.some( ( { node } ) => {
+						const element = node instanceof Element ? node : node?.parentElement;
+						return !! element?.closest( '.perf3d-e2e-shortcode' );
+					} );
+					if ( ours ) {
+						w.perf3dShift += shift.value;
+					}
 				}
 			} ).observe( { type: 'layout-shift', buffered: true } );
 		} );
 		await page.goto( path( pages.product ) );
+		await page.waitForLoadState( 'load' );
 		const viewer = page.locator( '.perf3d-e2e-shortcode' ).first();
 		await viewer.scrollIntoViewIfNeeded();
 		const before = await viewer.boundingBox();
