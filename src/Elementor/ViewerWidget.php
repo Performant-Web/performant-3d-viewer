@@ -175,11 +175,13 @@ class ViewerWidget extends Widget_Base {
 	 */
 	private function overrides( array $settings ): array {
 		$size = (string) ( $settings['size'] ?? '' );
+		// No image chosen is '' (not set), never '0': Appearance::merge() would take '0' as an override.
+		$env = absint( $settings['env']['id'] ?? 0 );
 		return array(
 			'bg'       => $settings['bg'] ?? '',
 			'exposure' => $settings['exposure'] ?? '',
 			'shadow'   => $settings['shadow'] ?? '',
-			'env'      => (string) absint( $settings['env']['id'] ?? 0 ),
+			'env'      => $env > 0 ? (string) $env : '',
 			'height'   => 'height' === $size ? (string) ( $settings['height'] ?? '' ) : '',
 			'ratio'    => '' !== $size && 'height' !== $size ? $size : '',
 		);

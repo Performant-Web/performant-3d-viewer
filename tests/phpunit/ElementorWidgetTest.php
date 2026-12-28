@@ -234,6 +234,96 @@ class ElementorWidgetTest extends WP_UnitTestCase {
 		$this->assertSame( '', $html );
 	}
 
+	/**
+	 * Puts the model on a product page with a stored look, and goes there.
+	 *
+	 * @param array<string, mixed> $look Stored look keys, added to the entry.
+	 * @return int The model's attachment ID.
+	 */
+	private function on_product_with_stored_look( array $look ): int {
+		$model   = $this->model();
+		$product = self::factory()->post->create( array( 'post_type' => 'product' ) );
+		ProductModels::set(
+			$product,
+			array(
+				array_merge(
+					array(
+						'id'     => $model,
+						'poster' => 0,
+						'after'  => 0,
+					),
+					$look
+				),
+			)
+		);
+		$this->go_to( get_permalink( $product ) );
+		the_post();
+		return $model;
+	}
+
+	public function test_an_empty_widget_on_a_product_keeps_the_stored_look() {
+		$env   = self::factory()->attachment->create_object(
+			array(
+				'file'           => 'env.jpg',
+				'post_mime_type' => 'image/jpeg',
+			)
+		);
+		$model = $this->on_product_with_stored_look(
+			array(
+				'bg'     => '#00ff00',
+				'env'    => $env,
+				'height' => 600,
+			)
+		);
+
+		$html = $this->render( array( 'model' => array( 'id' => $model ) ) );
+		$this->assertSame( Shortcode::render( array( 'id' => $model ) ), $html );
+		$this->assertStringContainsString( '#00ff00', $html );
+		// The attributes are JSON, so the URL's slashes are escaped.
+		$this->assertStringContainsString( str_replace( '/', '\/', (string) wp_get_attachment_url( $env ) ), $html );
+		$this->assertStringContainsString( '600', $html );
+	}
+
+	public function test_a_valid_widget_size_replaces_the_stored_height() {
+		$model = $this->on_product_with_stored_look( array( 'height' => 600 ) );
+
+		$html = $this->render(
+			array(
+				'model' => array( 'id' => $model ),
+				'size'  => '16:9',
+			)
+		);
+		$this->assertStringContainsString( 'aspect-ratio:16/9', $html );
+		$this->assertStringNotContainsString( '600', $html );
+	}
+
+	public function test_an_invalid_widget_height_keeps_the_stored_ratio() {
+		$model = $this->on_product_with_stored_look( array( 'ratio' => '4:3' ) );
+
+		$html = $this->render(
+			array(
+				'model'  => array( 'id' => $model ),
+				'size'   => 'height',
+				'height' => 50,
+			)
+		);
+		$this->assertSame( Shortcode::render( array( 'id' => $model ) ), $html );
+		$this->assertStringContainsString( 'aspect-ratio:4/3', $html );
+	}
+
+	public function test_a_non_numeric_poster_renders_as_no_poster() {
+		$model = $this->model();
+		$this->assertSame(
+			$this->render( array( 'model' => array( 'id' => $model ) ) ),
+			$this->render(
+				array(
+					'model'  => array( 'id' => $model ),
+					'poster' => array( 'id' => 'abc' ),
+				)
+			)
+		);
+	}
+
 	public function test_versions_below_the_minimum_are_not_supported() {
 		$this->assertFalse( Registrar::is_supported_version( '3.4.8' ) );
 		$this->assertTrue( Registrar::is_supported_version( '3.5.0' ) );
