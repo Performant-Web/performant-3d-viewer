@@ -130,7 +130,9 @@ test.describe( 'Size set in the "3D models" box', () => {
 					const shift = entry as unknown as { value: number; startTime: number; sources: Array< { node: Node | null; previousRect: DOMRect; currentRect: DOMRect } > };
 					const ours = shift.sources.some( ( { node } ) => {
 						const element = node instanceof Element ? node : node?.parentElement;
-						return !! element?.closest( '.perf3d-e2e-shortcode' );
+						// The control bar is an overlay in the box's corner: it grows leftwards when the model loads and
+						// adds "Screenshot" (#263, 0.0012), and moves neither the box nor the page.
+						return !! element?.closest( '.perf3d-e2e-shortcode' ) && ! element.closest( '.perf3d-viewer__controls' );
 					} );
 					if ( ours ) {
 						w.perf3dShift += shift.value;
