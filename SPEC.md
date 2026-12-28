@@ -4,7 +4,7 @@
 | --- | --- |
 | Slug | `performant-3d-viewer` |
 | Status | approved (Mike, 12-12, factory#319) |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-28 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (as cm; factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-3d-viewer.md`; data in Performant-Web/plugin-scout |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -108,8 +108,8 @@ Against **3D Viewer by bPlugins** (2.1.3), free. Its page was read twice on 2026
 
 ## 10. Privacy, security, install
 - No outside connections, no tracking.
-- Uploads: allow only GLB/glTF (and STL) MIME types, and only for users who can edit products.
-- Uninstall removes our meta and options only, never the uploaded files (they're the store's media).
+- Uploads: allow only GLB/glTF, STL, OBJ and MTL (as a companion to OBJ) file types, and only for users who can edit products.
+- Uninstall removes our product meta (`_perf3d_models`), the attachment meta keys `perf3d_glb`, `perf3d_glb_error` and `perf3d_obj_missing`, and the GLBs made from STL and OBJ files, never the uploaded files (they're the store's media). The plugin stores no options, custom tables, transients or scheduled events (see docs/ROLLBACK.md).
 
 ## 11. Decisions (Mike, 12-12; factory#319)
 
