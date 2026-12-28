@@ -329,4 +329,17 @@ class ElementorWidgetTest extends WP_UnitTestCase {
 		$this->assertTrue( Registrar::is_supported_version( '3.5.0' ) );
 		$this->assertTrue( Registrar::is_supported_version( '4.4.3' ) );
 	}
+
+	/**
+	 * Without Elementor, nothing is hooked and ViewerWidget.php is never loaded. Its own process, so no other test
+	 * in this file has loaded the class first.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_without_elementor_no_hook_is_added_and_the_widget_class_is_not_loaded() {
+		Registrar::hook();
+		$this->assertFalse( has_action( 'elementor/widgets/register', array( Registrar::class, 'register' ) ) );
+		$this->assertFalse( class_exists( ViewerWidget::class, false ) );
+	}
 }
