@@ -182,6 +182,96 @@ class BlockTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Reads or writes a media item over REST as the given user (0 for anonymous).
+	 *
+	 * @param string $method HTTP method.
+	 * @param int    $id     Attachment ID.
+	 * @param int    $user   User ID, 0 for anonymous.
+	 * @param array  $body   Body parameters.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	private function rest_media( string $method, int $id, int $user, array $body = array() ) {
+		rest_get_server();
+		wp_set_current_user( $user );
+		$request = new \WP_REST_Request( $method, '/wp/v2/media/' . $id );
+		$request->set_body_params( $body );
+		return rest_do_request( $request );
+	}
+
+	public function test_anonymous_and_subscribers_read_only_the_boolean_for_a_viewable_attachment() {
+		$glb        = $this->attachment( 'model/gltf-binary', 'chair.glb' );
+		$subscriber = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+
+		foreach ( array( 0, $subscriber ) as $user ) {
+			$response = $this->rest_media( 'GET', $glb, $user );
+
+			$this->assertSame( 200, $response->get_status() );
+			$this->assertIsBool( $response->get_data()['perf3d_viewable'] );
+			$this->assertTrue( $response->get_data()['perf3d_viewable'] );
+		}
+	}
+
+	public function test_anonymous_and_subscribers_see_false_for_an_stl_with_no_glb() {
+		$stl        = $this->attachment( 'model/stl', 'part.stl' );
+		$subscriber = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+
+		foreach ( array( 0, $subscriber ) as $user ) {
+			$this->assertFalse( $this->rest_media( 'GET', $stl, $user )->get_data()['perf3d_viewable'] );
+		}
+	}
+
+	public function test_the_field_is_not_shown_for_an_attachment_the_requester_cannot_read() {
+		$product = self::factory()->post->create(
+			array(
+				'post_type'   => 'product',
+				'post_status' => 'draft',
+			)
+		);
+		$stl     = $this->attachment( 'model/stl', 'part.stl' );
+		wp_update_post(
+			array(
+				'ID'          => $stl,
+				'post_parent' => $product,
+			)
+		);
+		wp_update_attachment_metadata( $stl, array( StlAttachments::META_GLB => '2026/12/part.stl.glb' ) );
+		$subscriber = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+
+		$anonymous = $this->rest_media( 'GET', $stl, 0 );
+		$this->assertSame( 401, $anonymous->get_status() );
+		$this->assertArrayNotHasKey( 'perf3d_viewable', $anonymous->get_data() );
+
+		$reader = $this->rest_media( 'GET', $stl, $subscriber );
+		$this->assertSame( 403, $reader->get_status() );
+		$this->assertArrayNotHasKey( 'perf3d_viewable', $reader->get_data() );
+	}
+
+	public function test_an_administrator_write_of_the_field_changes_no_attachment_metadata() {
+		$stl = $this->attachment( 'model/stl', 'part.stl' );
+		wp_update_attachment_metadata( $stl, array( StlAttachments::META_GLB => '2026/12/part.stl.glb' ) );
+		$before = wp_get_attachment_metadata( $stl );
+		$admin  = self::factory()->user->create( array( 'role' => 'administrator' ) );
+
+		$response = $this->rest_media( 'POST', $stl, $admin, array( 'perf3d_viewable' => false ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertTrue( $response->get_data()['perf3d_viewable'] );
+		$this->assertSame( $before, wp_get_attachment_metadata( $stl ) );
+	}
+
+	public function test_a_subscriber_write_of_the_field_is_refused_and_changes_no_attachment_metadata() {
+		$stl = $this->attachment( 'model/stl', 'part.stl' );
+		wp_update_attachment_metadata( $stl, array( StlAttachments::META_GLB => '2026/12/part.stl.glb' ) );
+		$before     = wp_get_attachment_metadata( $stl );
+		$subscriber = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+
+		$response = $this->rest_media( 'POST', $stl, $subscriber, array( 'perf3d_viewable' => false ) );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( $before, wp_get_attachment_metadata( $stl ) );
+	}
+
+	/**
 	 * Nothing to show: no markup and nothing enqueued (SPEC §5.1).
 	 *
 	 * @dataProvider not_models
