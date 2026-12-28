@@ -3,15 +3,15 @@ import type { Locator, Page } from '@playwright/test';
 const STEPS = 10;
 
 /**
- * A one-finger horizontal drag of `dx` px from the centre of `locator` (#134). Playwright's
+ * A one-finger horizontal drag of `dx` px from `startAt` (0 to 1, the centre by default) of the width of `locator` (#134). Playwright's
  * touchscreen only taps, so this sends the touch events through Chromium's DevTools protocol.
  */
-export async function touchDrag( page: Page, locator: Locator, dx: number ): Promise< void > {
+export async function touchDrag( page: Page, locator: Locator, dx: number, startAt = 0.5 ): Promise< void > {
 	const box = await locator.boundingBox();
 	if ( ! box ) {
 		throw new Error( 'touchDrag: the element has no box (is it visible?)' );
 	}
-	const x = box.x + box.width / 2;
+	const x = box.x + box.width * startAt;
 	const y = box.y + box.height / 2;
 	const session = await page.context().newCDPSession( page );
 	try {

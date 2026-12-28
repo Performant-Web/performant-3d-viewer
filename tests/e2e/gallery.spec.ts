@@ -170,8 +170,13 @@ test.describe( 'Gallery', () => {
 				await page.goto( path( products.model ) );
 				await expect( slides( page ) ).toHaveCount( 3 );
 				await settledOn( page, 0 );
+				// The drag is aimed at where the slide is now: let the photos finish loading first, as they move it (a cold page, not a cached one).
+				await expect.poll( () => page.locator( '.woocommerce-product-gallery img' ).evaluateAll( ( imgs ) => imgs.every( ( img ) => ( img as HTMLImageElement ).complete ) ) ).toBe( true );
 
-				await touchDrag( page, slides( page ).first(), -150 );
+				// Past half the slide: FlexSlider moves on for that however slow the drag, where a shorter one
+				// must also end within 550 ms of the touchstart, which a busy runner can miss.
+				const { width } = ( await slides( page ).first().boundingBox() )!;
+				await touchDrag( page, slides( page ).first(), -Math.round( width * 0.6 ), 0.9 );
 
 				await settledOn( page, 1 );
 			} );
