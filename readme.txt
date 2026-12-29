@@ -60,7 +60,7 @@ If your theme or page builder doesn't show the product gallery, add a model wher
 
 Everything is served from your own site. Nothing is loaded from a CDN or any outside service.
 
-* model-viewer 4.4.0 by Google, Apache-2.0, https://github.com/google/model-viewer (includes three.js, MIT, https://github.com/mrdoob/three.js).
+* model-viewer 4.4.0 by Google, Apache-2.0, source at https://github.com/google/model-viewer (includes three.js, MIT, source at https://github.com/mrdoob/three.js).
 * Draco glTF decoder by Google, Apache-2.0, https://github.com/google/draco, from three.js 0.183.2.
 * Basis Universal transcoder by Binomial, Apache-2.0, https://github.com/BinomialLLC/basis_universal, from three.js 0.183.2.
 
