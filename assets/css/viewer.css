@@ -242,3 +242,17 @@ html.perf3d-overlay-open {
 	outline: 2px solid currentColor;
 	outline-offset: 2px;
 }
+
+/*
+ * On a phone, "Reset view", "Screenshot" and "Exit full screen" are as wide as the screen and would run under
+ * "Previous" and "Next" at the top left (the nightly of 2026-12-29, after the Screenshot button, F11): the bar
+ * goes on the row below the nav.
+ */
+@media (max-width: 600px) {
+	.perf3d-viewer--gallery > .perf3d-viewer__controls {
+		top: 3.5rem;
+		left: 0.5rem;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+	}
+}
