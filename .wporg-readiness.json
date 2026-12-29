@@ -7,5 +7,9 @@
 	"allowedHosts": [
 		"www.gstatic.com",
 		"cdn.jsdelivr.net"
-	]
+	],
+	"allowedHostReasons": {
+		"www.gstatic.com": "default URL inside vendored @google/model-viewer 4.4.0; overridden by assets/js/loader.js (gstatic); proved by tests/e2e/no-remote-hosts.spec.ts",
+		"cdn.jsdelivr.net": "default URL inside vendored @google/model-viewer 4.4.0; Lottie loader never called (jsdelivr); proved by tests/e2e/no-remote-hosts.spec.ts"
+	}
 }
