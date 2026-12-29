@@ -1,5 +1,5 @@
 {
-	"_note": "Settings for the factory's WordPress.org readiness check (factory WPORG.md, factory#123). bannedTags: competitors named in SPEC.md section 4, never used as readme tags. allowedHosts: hosts the code may name without a readme 'External services' entry. www.gstatic.com and cdn.jsdelivr.net are default decoder URLs inside the shipped model-viewer library; assets/js/loader.js points the Draco and KTX2 locations at the plugin's own files, so nothing is requested from them.",
+	"_note": "Settings for the factory's WordPress.org readiness check (factory WPORG.md, factory#123). bannedTags: competitors named in SPEC.md section 4, never used as readme tags. allowedHosts: hosts the code may name without a readme 'External services' entry. www.gstatic.com and cdn.jsdelivr.net are default decoder URLs inside the shipped model-viewer library; assets/js/loader.js points the Draco and KTX2 locations at the plugin's own files. tests/e2e/no-remote-hosts.spec.ts shows neither host is contacted when the box, Draco and KTX2 models are opened, rotated and played.",
 	"bannedTags": [
 		"3d viewer",
 		"bplugins"
@@ -10,6 +10,6 @@
 	],
 	"allowedHostReasons": {
 		"www.gstatic.com": "default URL inside vendored @google/model-viewer 4.4.0; overridden by assets/js/loader.js (gstatic); proved by tests/e2e/no-remote-hosts.spec.ts",
-		"cdn.jsdelivr.net": "default URL inside vendored @google/model-viewer 4.4.0; Lottie loader never called (jsdelivr); proved by tests/e2e/no-remote-hosts.spec.ts"
+		"cdn.jsdelivr.net": "default URL inside vendored @google/model-viewer 4.4.0; Lottie loader not called in the flows tests/e2e/no-remote-hosts.spec.ts covers; proved by tests/e2e/no-remote-hosts.spec.ts"
 	}
 }

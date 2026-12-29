@@ -6,6 +6,7 @@ import { press } from './utils/press';
 // www.gstatic.com or cdn.jsdelivr.net, the two default URLs inside the vendored @google/model-viewer. Every
 // request to another host is aborted and recorded, so nothing leaves the site, then the test fails on it.
 // Removing the decoder override from assets/js/loader.js makes this fail: the Draco decoder then comes from gstatic.
+// Covers only the box, Draco and KTX2 models opened, rotated and played; not AR, nor any Lottie path.
 
 type Pages = Record< 'box' | 'draco' | 'ktx2', string >;
 let pages: Pages;
@@ -48,12 +49,13 @@ test.describe( 'No remote hosts', () => {
 			const { pathname, search } = new URL( pages[ name ] );
 			await page.goto( pathname + search );
 			await press( page.getByRole( 'button', { name: 'View in 3D' } ), testInfo );
-			await page.waitForLoadState( 'networkidle' );
-			// Asserted before the model's own state, so a blocked decoder fails with the host it asked for.
-			expect( hosts, 'hosts contacted after opening' ).toEqual( [] );
 
 			const viewer = page.locator( '.perf3d-viewer model-viewer' );
+			// No idle-network wait: it is not a proof. The decoders are fetched before `loaded` turns true, so once the
+			// model is loaded every decoder request has already been made and recorded.
 			await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
+			// Asserted before the model's own state, so a blocked decoder fails with the host it asked for.
+			expect( hosts, 'hosts contacted after opening' ).toEqual( [] );
 
 			const box = await viewer.boundingBox();
 			expect( box ).not.toBeNull();
@@ -65,7 +67,11 @@ test.describe( 'No remote hosts', () => {
 			await page.mouse.up();
 			await viewer.evaluate( ( el ) => ( el as HTMLElement & { play?: () => void } ).play?.() );
 
-			await page.waitForLoadState( 'networkidle' );
+			// Wait on the state play() leaves behind, not on the network: paused turns false once an animation runs.
+			await expect.poll( () => viewer.evaluate( ( el ) => {
+				const mv = el as HTMLElement & { loaded: boolean; paused: boolean; availableAnimations: string[] };
+				return mv.loaded && ( mv.availableAnimations.length === 0 || mv.paused === false );
+			} ), { timeout: 30_000 } ).toBe( true );
 			expect( hosts, 'hosts contacted after rotating and playing' ).toEqual( [] );
 		} );
 	}
