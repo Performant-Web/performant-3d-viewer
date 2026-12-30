@@ -1,4 +1,5 @@
 === Performant 3D Viewer for WooCommerce ===
+Contributors: performantweb
 Tags: 3d, model viewer, glb, woocommerce, product gallery
 Requires at least: 6.8
 Tested up to: 7.2
