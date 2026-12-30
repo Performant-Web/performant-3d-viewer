@@ -53,7 +53,13 @@ test.describe( 'No remote hosts', () => {
 			const viewer = page.locator( '.perf3d-viewer model-viewer' );
 			// No idle-network wait: it is not a proof. The decoders are fetched before `loaded` turns true, so once the
 			// model is loaded every decoder request has already been made and recorded.
-			await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
+			try {
+				await expect.poll( () => viewer.evaluate( ( el ) => ( el as HTMLElement & { loaded: boolean } ).loaded ), { timeout: 30_000 } ).toBe( true );
+			} catch ( e ) {
+				// A blocked decoder means the model never loads: fail on the host it asked for, not on the timeout.
+				expect( hosts, 'hosts contacted after opening' ).toEqual( [] );
+				throw e;
+			}
 			// Asserted before the model's own state, so a blocked decoder fails with the host it asked for.
 			expect( hosts, 'hosts contacted after opening' ).toEqual( [] );
 
