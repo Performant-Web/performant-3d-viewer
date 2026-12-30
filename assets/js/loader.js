@@ -35,8 +35,6 @@
 			return library;
 		}
 		window.ModelViewerElement = window.ModelViewerElement || {};
-		window.ModelViewerElement.dracoDecoderLocation = vendor + 'decoders/draco/';
-		window.ModelViewerElement.ktx2TranscoderLocation = vendor + 'decoders/basis/';
 
 		addScript( 'fullscreen' );
 		library = new Promise( function ( resolve, reject ) {
