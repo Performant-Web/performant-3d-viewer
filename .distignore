@@ -36,11 +36,14 @@ README.md
 compose.yaml
 bin
 docker
+docs
+SECURITY.md
 .check-logs
 
 # The developer run checks out the factory and writes sandbox stubs next to the plugin;
 # Plugin Check builds the dist from the live checkout (Fable as Developer, 12-14).
-_factory/
+# No trailing slash: tar's --exclude-from does not match "_factory/" against the directory.
+_factory
 .env
 .env.*
 .wordpress-org
