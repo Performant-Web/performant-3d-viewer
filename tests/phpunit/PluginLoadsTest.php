@@ -113,8 +113,7 @@ class PluginLoadsTest extends WP_UnitTestCase {
 		set_current_screen( 'dashboard' ); // is_admin(), so the product box would register if it were allowed to.
 		remove_all_actions( 'init' );
 		remove_all_actions( 'wp' );
-		$booted = new \ReflectionProperty( Plugin::class, 'booted' );
-		$booted->setAccessible( true );
+		$booted = perf3d_accessible( new \ReflectionProperty( Plugin::class, 'booted' ) );
 		$booted->setValue( null, false );
 		error_clear_last();
 

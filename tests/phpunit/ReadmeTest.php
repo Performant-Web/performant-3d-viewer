@@ -141,8 +141,7 @@ class ReadmeTest extends WP_UnitTestCase {
 	 * The limit text with the default limit, as a store owner sees it.
 	 */
 	private function limit_text(): string {
-		$method = new ReflectionMethod( ProductPanel::class, 'limit_text' );
-		$method->setAccessible( true ); // Needed before PHP 8.1.
+		$method = perf3d_accessible( new ReflectionMethod( ProductPanel::class, 'limit_text' ) );
 		return (string) $method->invoke( null, ProductModels::MAX_MODELS );
 	}
 
